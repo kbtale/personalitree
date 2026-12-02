@@ -19,7 +19,7 @@ npm --prefix web run build
 uv run python manage.py migrate
 ```
 
-## Self-Analysis Web Studio (Consented Mode)
+## Local Web Dashboard
 
 Start the local server and open `http://127.0.0.1:8000`:
 
@@ -27,12 +27,11 @@ Start the local server and open `http://127.0.0.1:8000`:
 uv run python manage.py runserver
 ```
 
-The Web Studio strictly serves consented self-analysis features (zero scraping endpoints, zero target enumeration, zero burner credentials, and `/admin/` remains 404):
+The web app strictly serves read-only target inspection and ephemeral AI text evaluation (zero scraping triggers, zero burner credentials, and `/admin/` remains 404):
 
-- **Sample Report:** Zero-setup demonstration with SVG radar charts, Jungian pole meters, RIASEC/Enneagram/DISC summaries, verified evidence quotes, and a parent-child identity discovery tree.
-- **Interactive Quiz (Zero API Key):** Take any of the 10 instruments interactively with click or keyboard `1`-`5` shortcuts and get exact reverse-keyed scoring immediately.
-- **Own-Writing Analysis (Ephemeral):** Paste your own writing, toggle explicit consent, and run in-memory LLM evaluation (never stored in the database) with verbatim quote verification.
-- **Standalone HTML / PDF Export:** Download a zero-CDN, print-friendly HTML report from any result.
+- **Target Reports:** Browse real CLI target runs from your local database with their parent-child Identity Discovery Tree, AI-answered psychometric profiles across all 10 instruments, SVG radar charts, Jungian pole meters, RIASEC/Enneagram/DISC/Temperament summary codes, and verified verbatim evidence quotes.
+- **AI Text Analyzer (Ephemeral):** Paste writing, choose any combination of the 10 personality tests, toggle explicit consent, and let the configured LLM answer the tests as that person in memory without storing the text.
+- **Standalone HTML / PDF Export:** Download a zero-CDN, print-friendly HTML report from any profile.
 
 ## Psychometric Framing
 

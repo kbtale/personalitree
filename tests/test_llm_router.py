@@ -208,26 +208,29 @@ def test_google_adapter_catches_blocked_value_error(monkeypatch):
         def text(self):
             raise ValueError("blocked by safety filters")
 
-    class FakeModel:
-        def __init__(self, **kwargs):
-            pass
-
-        def generate_content(self, payload):
+    class FakeModels:
+        async def generate_content(self, **kwargs):
             return FakeResponse()
 
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.aio = SimpleNamespace(models=FakeModels())
+
     fake_google = types.ModuleType("google")
-    fake_api_core = types.ModuleType("google.api_core")
-    fake_exceptions = types.ModuleType("google.api_core.exceptions")
-    fake_exceptions.GoogleAPIError = RuntimeError
-    fake_genai = types.ModuleType("google.generativeai")
-    fake_genai.configure = lambda **kwargs: None
-    fake_genai.GenerativeModel = FakeModel
-    fake_genai.types = SimpleNamespace(BlockedPromptException=RuntimeError)
+    fake_genai = types.ModuleType("google.genai")
+    fake_errors = types.ModuleType("google.genai.errors")
+    fake_types = types.ModuleType("google.genai.types")
+    fake_errors.APIError = RuntimeError
+    fake_types.GenerateContentConfig = lambda **kwargs: kwargs
+    fake_genai.Client = FakeClient
+    fake_genai.errors = fake_errors
+    fake_genai.types = fake_types
+    fake_google.genai = fake_genai
 
     monkeypatch.setitem(sys.modules, "google", fake_google)
-    monkeypatch.setitem(sys.modules, "google.api_core", fake_api_core)
-    monkeypatch.setitem(sys.modules, "google.api_core.exceptions", fake_exceptions)
-    monkeypatch.setitem(sys.modules, "google.generativeai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google.genai.errors", fake_errors)
+    monkeypatch.setitem(sys.modules, "google.genai.types", fake_types)
     _stub_config(monkeypatch, GOOGLE_API_KEY="g-test")
 
     with pytest.raises(LLMProviderError):

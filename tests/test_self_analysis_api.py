@@ -6,17 +6,59 @@ import pytest
 
 from core import self_analysis
 from core.exceptions import MissingCredentialError
+from core.models import DiscoveredAccount, ProfileResult
 
 pytestmark = pytest.mark.django_db
 
 
-def test_self_analysis_banks_and_sample_endpoints():
+def test_reports_list_and_detail_return_real_target_data(instrument, target):
+    DiscoveredAccount.objects.create(
+        target=target,
+        platform_name="github",
+        username="seed_user",
+        url="https://github.com/seed_user",
+        confidence=0.4,
+        signals=["existence_proven", "handle_matches_seed"],
+    )
+    ProfileResult.objects.create(
+        target=target,
+        framework=instrument,
+        score_data={
+            "openness": {
+                "name": "Openness",
+                "average": 4.5,
+                "answers": 2,
+                "total_items": 2,
+                "coverage": 1.0,
+            }
+        },
+    )
+    client = Client()
+
+    list_res = client.get("/api/reports/")
+    assert list_res.status_code == 200
+    rows = list_res.json()["targets"]
+    assert len(rows) == 1
+    assert rows[0]["username"] == "seed_user"
+    assert rows[0]["accounts_count"] == 1
+    assert rows[0]["instruments_count"] == 1
+
+    detail_res = client.get(f"/api/reports/{target.pk}/")
+    assert detail_res.status_code == 200
+    payload = detail_res.json()
+    assert payload["target"]["username"] == "seed_user"
+    assert len(payload["account_tree"]) == 1
+
+    missing = client.get("/api/reports/99999/")
+    assert missing.status_code == 404
+
+
+def test_banks_and_html_export_endpoints(instrument, target):
     client = Client()
 
     banks_res = client.get("/api/self/banks/")
     assert banks_res.status_code == 200
-    banks = banks_res.json()["banks"]
-    assert len(banks) == 10
+    assert len(banks_res.json()["banks"]) == 10
 
     detail_res = client.get("/api/self/banks/mini-ipip6-24/")
     assert detail_res.status_code == 200
@@ -25,28 +67,7 @@ def test_self_analysis_banks_and_sample_endpoints():
     missing_res = client.get("/api/self/banks/does-not-exist/")
     assert missing_res.status_code == 404
 
-    sample_res = client.get("/api/self/sample/")
-    assert sample_res.status_code == 200
-    assert sample_res.json()["mode"] == "sample"
-
-
-def test_self_analysis_quiz_and_html_export_endpoints():
-    client = Client()
-
-    quiz_res = client.post(
-        "/api/self/quiz/",
-        data=json.dumps(
-            {
-                "slug": "mini-ipip6-24",
-                "answers": {"M1": 5, "M2": 4, "M3": 1, "M4": 2},
-            }
-        ),
-        content_type="application/json",
-    )
-    assert quiz_res.status_code == 200
-    report = quiz_res.json()
-    assert report["instruments"][0]["traits"]["extraversion"]["average"] == 4.5
-
+    report = client.get(f"/api/reports/{target.pk}/").json()
     export_res = client.post(
         "/api/self/export-html/",
         data=json.dumps(report),
@@ -73,7 +94,7 @@ def test_analyze_text_enforces_consent_and_handles_missing_api_key(monkeypatch):
         self_analysis,
         "generate_llm_response",
         AsyncMock(
-            side_effect=MissingCredentialError("OPENAI_API_KEY is not configured")
+            side_effect=MissingCredentialError("GOOGLE_API_KEY is not configured")
         ),
     )
     no_key = client.post(

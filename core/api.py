@@ -1,6 +1,8 @@
 """
-Strictly scoped HTTP JSON API for consented Self-Analysis mode.
-Never exposes scraping tasks, target enumeration, or burner credentials.
+Strictly scoped HTTP JSON API for PersonaliTree Dashboard.
+Provides read-only access to local CLI target reports, ephemeral AI writing
+analysis across all 10 psychometric banks, and standalone HTML/PDF export.
+Never exposes scraping triggers, target mutations, settings, or burner credentials.
 """
 
 import asyncio
@@ -15,15 +17,16 @@ from core.exceptions import (
     LLMError,
     MissingCredentialError,
     QuestionnaireError,
+    TargetNotFoundError,
     UnsupportedProviderError,
 )
+from core.management.commands.report_target import build_payload
+from core.models import Target
 from core.reporting.html_report import render_html_report
 from core.self_analysis import (
-    build_sample_report,
     evaluate_own_writing,
     list_available_banks,
     load_bank,
-    score_quiz_submission,
 )
 
 
@@ -36,6 +39,37 @@ def _read_json(request: HttpRequest) -> dict[str, Any] | None:
 
 
 @require_GET
+def reports_list(request: HttpRequest) -> JsonResponse:
+    """List real CLI targets stored in the local database (read-only)."""
+    targets = Target.objects.order_by("-created_at")
+    items = [
+        {
+            "id": target.pk,
+            "username": target.seed_username,
+            "status": target.status,
+            "attempts": target.attempts,
+            "last_error": target.last_error,
+            "created_at": target.created_at.isoformat(),
+            "accounts_count": target.discovered_accounts.count(),
+            "instruments_count": target.profile_results.count(),
+            "snapshots_count": target.profile_snapshots.count(),
+        }
+        for target in targets
+    ]
+    return JsonResponse({"targets": items})
+
+
+@require_GET
+def report_detail(request: HttpRequest, target_id: int) -> JsonResponse:
+    """Return the complete discovery tree and AI psychometric report for one target."""
+    try:
+        target = Target.objects.fetch(target_id)
+    except TargetNotFoundError as exc:
+        return JsonResponse({"error": str(exc)}, status=404)
+    return JsonResponse(build_payload(target))
+
+
+@require_GET
 def banks_list(request: HttpRequest) -> JsonResponse:
     """Return metadata for every psychometric instrument bank."""
     return JsonResponse({"banks": list_available_banks()})
@@ -43,41 +77,12 @@ def banks_list(request: HttpRequest) -> JsonResponse:
 
 @require_GET
 def bank_detail(request: HttpRequest, slug: str) -> JsonResponse:
-    """Return one instrument bank with all traits and items for interactive quizzes."""
+    """Return one instrument bank with all traits and items."""
     try:
         document = load_bank(slug)
     except QuestionnaireError as exc:
         return JsonResponse({"error": str(exc)}, status=404)
     return JsonResponse(document)
-
-
-@require_GET
-def sample_report(request: HttpRequest) -> JsonResponse:
-    """Return the deterministic demonstration report for zero-setup exploration."""
-    return JsonResponse(build_sample_report())
-
-
-@csrf_exempt
-@require_POST
-def submit_quiz(request: HttpRequest) -> JsonResponse:
-    """Score a self-report quiz submission in memory with zero API calls."""
-    body = _read_json(request)
-    if body is None:
-        return JsonResponse({"error": "request body must be a JSON object"}, status=400)
-
-    slug = body.get("slug")
-    answers = body.get("answers")
-    if not isinstance(slug, str) or not isinstance(answers, dict):
-        return JsonResponse(
-            {"error": "slug (string) and answers (object) are required"},
-            status=400,
-        )
-
-    try:
-        report = score_quiz_submission(slug, answers)
-    except QuestionnaireError as exc:
-        return JsonResponse({"error": str(exc)}, status=400)
-    return JsonResponse(report)
 
 
 def _parse_analyze_body(
@@ -101,7 +106,7 @@ def _parse_analyze_body(
 @csrf_exempt
 @require_POST
 def analyze_writing(request: HttpRequest) -> JsonResponse:
-    """Ephemerally evaluate consented own-writing text without persisting it."""
+    """Ephemerally evaluate consented text with an LLM across selected instruments."""
     parsed = _parse_analyze_body(request)
     if isinstance(parsed, JsonResponse):
         return parsed
