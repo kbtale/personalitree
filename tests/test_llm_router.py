@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from core.constants import ConfigKey, LLMProvider
+from core.constants import DEFAULT_GOOGLE_MODEL, ConfigKey, LLMProvider
 from core.exceptions import (
     LLMProviderError,
     LLMResponseError,
@@ -200,6 +200,10 @@ def test_anthropic_adapter_skips_non_text_blocks(monkeypatch):
     result = asyncio.run(router._query_anthropic("sys", "user"))
 
     assert result == "[]"
+
+
+def test_default_google_model_uses_gemini_4_neon():
+    assert DEFAULT_GOOGLE_MODEL == "gemini-4-neon"
 
 
 def test_google_adapter_catches_blocked_value_error(monkeypatch):
