@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from core.exceptions import (
+    EmptyPayloadError,
     LLMProviderError,
     LLMResponseError,
     QuestionnaireError,
@@ -61,7 +62,7 @@ def test_unknown_target_is_reported():
 
 
 @pytest.mark.django_db(transaction=True)
-def test_empty_payload_skips_the_evaluation(monkeypatch):
+def test_empty_payload_raises_error_instead_of_stalling(monkeypatch):
     target = Target.objects.create(
         seed_username="seed_user",
         status=Target.Status.SCRAPING,
@@ -69,11 +70,34 @@ def test_empty_payload_skips_the_evaluation(monkeypatch):
     generate = AsyncMock(return_value="[]")
     monkeypatch.setattr(pipeline, "generate_llm_response", generate)
 
+    with pytest.raises(EmptyPayloadError):
+        asyncio.run(pipeline.run_evaluation_pipeline(target.id))
+
+    generate.assert_not_awaited()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_pipeline_sets_evaluating_status_during_llm_call(
+    instrument, monkeypatch, target
+):
+    _add_scrape(target)
+    observed_statuses: list[str] = []
+
+    async def _capture_status(prompt: str, payload: str) -> str:
+        fresh = await asyncio.to_thread(Target.objects.get, pk=target.pk)
+        observed_statuses.append(fresh.status)
+        return (
+            '[{"id": "Q1", "score": 5}, {"id": "Q2", "score": 3}, '
+            '{"id": "Q3", "score": 2}]'
+        )
+
+    monkeypatch.setattr(pipeline, "generate_llm_response", _capture_status)
+
     asyncio.run(pipeline.run_evaluation_pipeline(target.id))
 
+    assert observed_statuses == [Target.Status.EVALUATING]
     target.refresh_from_db()
-    assert target.status == Target.Status.SCRAPING
-    generate.assert_not_awaited()
+    assert target.status == Target.Status.COMPLETED
 
 
 @pytest.mark.django_db(transaction=True)
@@ -181,11 +205,25 @@ def test_valid_score_array_is_parsed():
 @pytest.mark.parametrize(
     "raw_response",
     [
+        '```json\n[{"id": "Q1", "score": 3}]\n```',
+        '```\n[{"id": "Q1", "score": 3}]\n```',
+        'Here are the scores:\n```json\n[{"id": "Q1", "score": 3}]\n```',
+    ],
+)
+def test_markdown_fenced_score_array_is_parsed(raw_response):
+    assert pipeline.parse_score_items(raw_response) == [{"id": "Q1", "score": 3}]
+
+
+@pytest.mark.parametrize(
+    "raw_response",
+    [
         "not json",
         '{"id": "Q1", "score": 3}',
         "[3]",
         '[{"id": 1, "score": 3}]',
         '[{"id": "Q1", "score": "high"}]',
+        '[{"id": "Q1", "score": true}]',
+        '[{"id": "Q1", "score": false}]',
         '[{"id": "Q1"}]',
     ],
 )

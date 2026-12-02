@@ -25,6 +25,10 @@ class QuestionnaireError(PersonaliTreeError):
     """Raised when the question bank cannot satisfy an evaluation."""
 
 
+class EmptyPayloadError(PersonaliTreeError):
+    """Raised when no scraped text is available to evaluate."""
+
+
 class LLMError(PersonaliTreeError):
     """Base class for LLM request and response failures."""
 
