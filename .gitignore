@@ -20,6 +20,9 @@ coverage.xml
 staticfiles/
 media/
 
+# --- Frontend ---
+web/node_modules/
+
 # --- Environments & Secrets ---
 .env
 .venv/
