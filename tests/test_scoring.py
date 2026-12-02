@@ -40,7 +40,15 @@ def test_unanswered_trait_scores_null_rather_than_zero(instrument, target):
     calculate_framework_scores(target, instrument)
 
     scores = ProfileResult.objects.get(target=target, framework=instrument).score_data
-    assert scores["openness"] == {"name": "Openness", "average": None, "answers": 0}
+    assert scores["openness"] == {
+        "name": "Openness",
+        "average": None,
+        "answers": 0,
+        "total_items": 2,
+        "abstained": 0,
+        "coverage": 0.0,
+        "evidence": [],
+    }
 
 
 def test_second_run_updates_the_existing_row(instrument, target):
