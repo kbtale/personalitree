@@ -56,13 +56,16 @@ Load any instrument with `uv run python manage.py load_questionnaire banks/<file
 
 ## CLI Pipeline
 
+Run discovery, scraping, AI testing, and report export in **one command**:
+
 ```bash
-uv run python manage.py load_questionnaire banks/mini-ipip6-24.json
-uv run python manage.py add_target seed_username
-uv run python manage.py run_target 1 --platforms github,dev.to,substack --max-depth 2
-uv run python manage.py report_target 1
-uv run python manage.py report_target 1 --html --out report.html
+uv run python manage.py analyze seed_username --platforms github,dev.to,reddit
+uv run python manage.py analyze seed_username --all-tests --model gemini-4-neon --html report.html
+uv run python manage.py analyze seed_username --tests mini-ipip6-24,oejts-1.2,riasec-48 --max-depth 2
 ```
+
+Individual step commands are also available for fine-grained control:
+- `add_target <username>`, `run_target <id>`, `report_target <id> [--html|--json]`
 
 Operational commands:
 - `list_targets`, `delete_target <id>`, `reset_target <id>`, `rescore_target <id>`

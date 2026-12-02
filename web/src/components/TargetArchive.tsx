@@ -110,17 +110,17 @@ export function TargetArchive() {
         </div>
 
         <div className="rounded-lg border border-[#d8d0c2] bg-[#fbf8f2] p-4 font-mono text-xs leading-6 text-[#1c1b18]">
-          <div># 1. Configure your LLM provider in .env (e.g. Google Gemini)</div>
-          <div>LLM_PROVIDER=google</div>
-          <div>GOOGLE_API_KEY=your_api_key</div>
-          <div className="mt-2"># 2. Load the personality tests you want the AI to answer</div>
-          <div>uv run python manage.py load_questionnaire banks/mini-ipip6-24.json</div>
-          <div>uv run python manage.py load_questionnaire banks/oejts-1.2.json</div>
-          <div>uv run python manage.py load_questionnaire banks/riasec-48.json</div>
-          <div className="mt-2"># 3. Add a seed username and run discovery + AI evaluation</div>
-          <div>uv run python manage.py add_target seed_username</div>
+          <div># Run discovery + AI personality evaluation in one command:</div>
           <div>
-            uv run python manage.py run_target 1 --platforms github,dev.to,reddit
+            uv run python manage.py analyze seed_username --platforms
+            github,dev.to,reddit
+          </div>
+          <div className="mt-2">
+            # Or run all 10 tests with a specific model and HTML export:
+          </div>
+          <div>
+            uv run python manage.py analyze seed_username --all-tests --model
+            gemini-4-neon --html report.html
           </div>
         </div>
       </section>

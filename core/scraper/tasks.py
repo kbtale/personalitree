@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 import logging
 from typing import Any
 
@@ -32,12 +32,14 @@ def run_target_inline(
     target_id: int,
     *,
     discovery_options: DiscoveryOptions | None = None,
+    framework_slugs: Sequence[str] | None = None,
 ) -> None:
     """Run one attempt here and now; a failure is recorded, never requeued."""
     run_attempt(
         target_id,
         on_failure=_record_failure,
         discovery_options=discovery_options,
+        framework_slugs=framework_slugs,
     )
 
 
@@ -46,14 +48,21 @@ def run_attempt(
     on_failure: FailureHandler,
     *,
     discovery_options: DiscoveryOptions | None = None,
+    framework_slugs: Sequence[str] | None = None,
 ) -> None:
     """Run one attempt and hand any domain failure to the given policy."""
     _start_attempt(target_id)
     try:
-        if discovery_options is None:
+        if discovery_options is None and framework_slugs is None:
             asyncio.run(_run_pipeline(target_id))
         else:
-            asyncio.run(_run_pipeline(target_id, discovery_options=discovery_options))
+            asyncio.run(
+                _run_pipeline(
+                    target_id,
+                    discovery_options=discovery_options,
+                    framework_slugs=framework_slugs,
+                )
+            )
     except PersonaliTreeError as exc:
         logger.exception("Scrape attempt failed for target %d", target_id)
         apply_retention(target_id)
@@ -113,6 +122,7 @@ async def _run_pipeline(
     target_id: int,
     *,
     discovery_options: DiscoveryOptions | None = None,
+    framework_slugs: Sequence[str] | None = None,
 ) -> None:
     logger.info("Pipeline started for target_id=%d", target_id)
 
@@ -135,7 +145,10 @@ async def _run_pipeline(
         for account in accounts:
             await _scrape_account(browser, target_id, account, pacer)
 
-    await run_evaluation_pipeline(target_id)
+    if framework_slugs is None:
+        await run_evaluation_pipeline(target_id)
+    else:
+        await run_evaluation_pipeline(target_id, framework_slugs=framework_slugs)
     logger.info("Pipeline complete for target_id=%d", target_id)
 
 
