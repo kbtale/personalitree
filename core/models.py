@@ -211,7 +211,10 @@ class QuestionnaireResponse(models.Model):
         on_delete=models.PROTECT,
         related_name="responses",
     )
-    score = models.IntegerField()
+    score = models.IntegerField(null=True, blank=True)
+    evidence_quote = models.TextField(blank=True, default="")
+    evidence_platform = models.CharField(max_length=100, blank=True, default="")
+    evidence_verified = models.BooleanField(default=False)
     generated_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -269,3 +272,26 @@ class ProfileResult(models.Model):
 
     def __str__(self) -> str:
         return f"{self.framework.slug} for {self.target.seed_username}"
+
+
+class ProfileSnapshot(models.Model):
+    """Historical record of one scored instrument run for longitudinal tracking."""
+
+    target = models.ForeignKey(
+        Target,
+        on_delete=models.CASCADE,
+        related_name="profile_snapshots",
+    )
+    framework = models.ForeignKey(
+        Framework,
+        on_delete=models.PROTECT,
+        related_name="profile_snapshots",
+    )
+    score_data = models.JSONField(default=dict)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-recorded_at",)
+
+    def __str__(self) -> str:
+        return f"Snapshot {self.framework.slug} for {self.target.seed_username}"

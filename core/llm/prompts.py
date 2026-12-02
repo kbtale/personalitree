@@ -5,9 +5,13 @@ from collections.abc import Sequence
 from core.models import Framework, Question
 
 INSTRUCTION = (
-    "Evaluate the person described by the profile text. Score every item on the "
-    "scale given with it and answer with ONLY a JSON array of objects shaped "
-    'like {"id": "<item id>", "score": <integer>}.'
+    "Answer the following personality test items as the person described by the "
+    "profile text. Score each item on its given scale only when the text provides "
+    "relevant evidence; otherwise return null for score instead of guessing. "
+    "Answer with ONLY a JSON array of objects shaped like "
+    '{"id": "<item id>", "score": <integer or null>, '
+    '"quote": "<short verbatim quote from the text or empty string>", '
+    '"platform": "<source platform label or empty string>"}.'
 )
 
 

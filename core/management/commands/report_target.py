@@ -9,6 +9,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from core.exceptions import PersonaliTreeError
 from core.models import Framework, ProfileResult, Target
 from core.scoring.type_code import letter, scale_midpoint, type_code
+from core.scraper.resolver import build_account_tree
 
 
 class Command(BaseCommand):
@@ -56,16 +57,21 @@ def build_payload(target: Target) -> dict[str, Any]:
         for framework in Framework.objects.order_by("slug")
     ]
 
+    discovered = list(target.discovered_accounts.all())
     accounts = [
         {
+            "id": account.pk,
             "platform": account.platform_name,
             "username": account.username,
             "display_name": account.display_name,
             "url": account.url,
+            "depth": account.depth,
+            "discovered_via": account.discovered_via,
+            "parent_id": account.parent_account_id,
             "confidence": account.confidence,
             "signals": account.signals,
         }
-        for account in target.discovered_accounts.order_by("platform_name")
+        for account in discovered
     ]
 
     return {
@@ -76,9 +82,11 @@ def build_payload(target: Target) -> dict[str, Any]:
             "attempts": target.attempts,
             "last_error": target.last_error,
             "created_at": target.created_at.isoformat(),
+            "snapshots_count": target.profile_snapshots.count(),
         },
         "instruments": instruments,
         "accounts": accounts,
+        "account_tree": build_account_tree(discovered),
     }
 
 
@@ -160,9 +168,20 @@ def render_text(payload: dict[str, Any]) -> str:
             average = score["average"]
             shown = "no answers" if average is None else f"{average:.2f}"
             label = f" [{score['label']}]" if score.get("label") else ""
-            lines.append(
-                f"    {score['name']}: {shown} ({score['answers']} answer(s)){label}"
+            coverage = score.get("coverage")
+            cov_suffix = (
+                f" ({round(coverage * 100)}% coverage)"
+                if isinstance(coverage, float) and score.get("total_items")
+                else ""
             )
+            lines.append(
+                f"    {score['name']}: {shown} ({score['answers']} answer(s))"
+                f"{label}{cov_suffix}"
+            )
+            for item in score.get("evidence") or []:
+                status_tag = "verified" if item.get("verified") else "unverified"
+                source = f"[{item['platform']}] " if item.get("platform") else ""
+                lines.append(f'      "{item["quote"]}" {source}({status_tag})')
         lines.extend(_type_lines(instrument))
 
     lines.append("Discovered accounts")
