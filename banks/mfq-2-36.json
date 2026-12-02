@@ -1,0 +1,61 @@
+{
+  "framework": {
+    "slug": "mfq-2-36",
+    "name": "Moral Foundations Questionnaire 2 (MFQ-2, 36 items)",
+    "description": "Thirty-six unified moral judgment items across six foundations: Care, Equality, Proportionality, Loyalty, Authority, and Purity.",
+    "citation": "Atari, M., Haidt, J., Graham, J., Koleva, S., Stevens, S. T., & Dehghani, M. (2023). Morality beyond the WEIRD: How the nomological network of morality varies across cultures. Journal of Personality and Social Psychology, 125(5), 1157-1188.",
+    "source_url": "https://moralfoundations.org/questionnaires/",
+    "is_active": true
+  },
+  "traits": [
+    { "slug": "care", "name": "Care", "description": "Compassion, preventing suffering, and protecting the vulnerable." },
+    { "slug": "equality", "name": "Equality", "description": "Equal treatment, equal rights, and reducing outcome disparities." },
+    { "slug": "proportionality", "name": "Proportionality", "description": "Merit-based rewards and consequences proportional to effort." },
+    { "slug": "loyalty", "name": "Loyalty", "description": "Group solidarity, allegiance to community, and standing by one's own." },
+    { "slug": "authority", "name": "Authority", "description": "Respect for legitimate leadership, traditions, order, and duty." },
+    { "slug": "purity", "name": "Purity", "description": "Sanctity, bodily and moral restraint, and disgust-based boundaries." }
+  ],
+  "items": [
+    { "id": "C1", "trait": "care", "text": "Believes caring for people who have suffered is an important virtue." },
+    { "id": "C2", "trait": "care", "text": "Believes the world would be much better if everyone showed more compassion to the vulnerable." },
+    { "id": "C3", "trait": "care", "text": "Feels deeply troubled when seeing someone hurt or mistreated." },
+    { "id": "C4", "trait": "care", "text": "Believes protecting weak or defenseless people is a core moral duty." },
+    { "id": "C5", "trait": "care", "text": "Thinks kindness and empathy should guide how society treats people in need." },
+    { "id": "C6", "trait": "care", "text": "Judges cruelty toward people or animals as one of the worst moral wrongs." },
+
+    { "id": "EQ1", "trait": "equality", "text": "Believes society should work to ensure everyone ends up with roughly equal resources." },
+    { "id": "EQ2", "trait": "equality", "text": "Gets upset when some groups have far more wealth or opportunity than others." },
+    { "id": "EQ3", "trait": "equality", "text": "Believes all people should be treated equally regardless of background or status." },
+    { "id": "EQ4", "trait": "equality", "text": "Thinks reducing economic and social inequality is a primary moral responsibility." },
+    { "id": "EQ5", "trait": "equality", "text": "Believes fairness means everyone receives an equal share of collective benefits." },
+    { "id": "EQ6", "trait": "equality", "text": "Strongly opposes systems where a few hold far more power than the rest." },
+
+    { "id": "PR1", "trait": "proportionality", "text": "Believes people who work harder and contribute more deserve greater rewards." },
+    { "id": "PR2", "trait": "proportionality", "text": "Thinks it is unfair when someone who puts in little effort gets the same reward as someone who worked hard." },
+    { "id": "PR3", "trait": "proportionality", "text": "Believes merit and competence should be the main criteria for advancement." },
+    { "id": "PR4", "trait": "proportionality", "text": "Feels cheated when free-riders benefit from a group's work without contributing." },
+    { "id": "PR5", "trait": "proportionality", "text": "Believes outcomes should reflect individual choices, skill, and accountability." },
+    { "id": "PR6", "trait": "proportionality", "text": "Respects systems that reward achievement proportionally to contribution." },
+
+    { "id": "L1", "trait": "loyalty", "text": "Believes people should stay loyal to their family, team, or community even in hard times." },
+    { "id": "L2", "trait": "loyalty", "text": "Takes pride in their group's or country's shared history and accomplishments." },
+    { "id": "L3", "trait": "loyalty", "text": "Believes being a team player matters more than always standing apart as an individual." },
+    { "id": "L4", "trait": "loyalty", "text": "Judges betraying one's own group or friends as a serious moral failing." },
+    { "id": "L5", "trait": "loyalty", "text": "Defends their community or close circle when outsiders criticize them." },
+    { "id": "L6", "trait": "loyalty", "text": "Values solidarity and mutual devotion among members of a shared group." },
+
+    { "id": "AU1", "trait": "authority", "text": "Believes respect for legitimate authority and elders is essential for a healthy society." },
+    { "id": "AU2", "trait": "authority", "text": "Thinks children and citizens should learn to follow established rules and order." },
+    { "id": "AU3", "trait": "authority", "text": "Values long-standing traditions and institutions that hold communities together." },
+    { "id": "AU4", "trait": "authority", "text": "Believes clear leadership and hierarchy prevent chaos in organizations." },
+    { "id": "AU5", "trait": "authority", "text": "Respects people who fulfill their assigned duties without undermining leaders." },
+    { "id": "AU6", "trait": "authority", "text": "Thinks defying lawful order weakens social stability." },
+
+    { "id": "PU1", "trait": "purity", "text": "Believes people should uphold standards of personal decency and self-restraint." },
+    { "id": "PU2", "trait": "purity", "text": "Thinks certain acts are morally wrong simply because they are degrading or unnatural." },
+    { "id": "PU3", "trait": "purity", "text": "Values spiritual or moral purity as an important guide to living well." },
+    { "id": "PU4", "trait": "purity", "text": "Believes keeping mind and body disciplined and uncorrupted is a virtue." },
+    { "id": "PU5", "trait": "purity", "text": "Feels disgusted by behavior that violates sacred or deeply held taboos." },
+    { "id": "PU6", "trait": "purity", "text": "Thinks modesty and temperance reflect strong moral character." }
+  ]
+}

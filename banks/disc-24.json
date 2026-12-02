@@ -1,0 +1,45 @@
+{
+  "framework": {
+    "slug": "disc-24",
+    "name": "DISC Behavioral Style Inventory (24 items)",
+    "description": "Twenty-four third-person behavioral markers measuring Dominance, Influence, Steadiness, and Conscientiousness communication and work styles.",
+    "citation": "Marston, W. M. (1928). Emotions of Normal People. Harcourt, Brace & Company. Open third-person Likert adaptation for PersonaliTree.",
+    "source_url": "https://www.discprofile.com/what-is-disc",
+    "is_active": true
+  },
+  "traits": [
+    { "slug": "dominance", "name": "Dominance", "description": "Direct, decisive, results-oriented, and competitive." },
+    { "slug": "influence", "name": "Influence", "description": "Enthusiastic, persuasive, expressive, and relationship-focused." },
+    { "slug": "steadiness", "name": "Steadiness", "description": "Patient, dependable, cooperative, and calm under pressure." },
+    { "slug": "conscientiousness", "name": "Conscientiousness", "description": "Analytical, precise, systematic, and quality-driven." }
+  ],
+  "items": [
+    { "id": "D1", "trait": "dominance", "text": "Focuses immediately on bottom-line results and decisive action." },
+    { "id": "D2", "trait": "dominance", "text": "Communicates briefly, directly, and without sugarcoating feedback." },
+    { "id": "D3", "trait": "dominance", "text": "Thrives on tough challenges, competition, and taking ownership of outcomes." },
+    { "id": "D4", "trait": "dominance", "text": "Makes fast decisions even when complete information is not yet available." },
+    { "id": "D5", "trait": "dominance", "text": "Pushes back firmly when obstacles or bureaucracy slow down progress." },
+    { "id": "D6", "trait": "dominance", "text": "Prefers autonomy and authority over consensus-heavy decision processes." },
+
+    { "id": "I1", "trait": "influence", "text": "Energizes groups with optimism, storytelling, and visible enthusiasm." },
+    { "id": "I2", "trait": "influence", "text": "Builds rapport quickly and persuades others through warmth and charisma." },
+    { "id": "I3", "trait": "influence", "text": "Prefers brainstorming and collaborating aloud with people over solitary work." },
+    { "id": "I4", "trait": "influence", "text": "Expresses thoughts and emotions openly in conversation and public posts." },
+    { "id": "I5", "trait": "influence", "text": "Enjoys social recognition, networking, and rallying people around a vision." },
+    { "id": "I6", "trait": "influence", "text": "Keeps discussions lively, spontaneous, and focused on big possibilities." },
+
+    { "id": "S1", "trait": "steadiness", "text": "Brings calm, patient consistency to teams even during chaotic periods." },
+    { "id": "S2", "trait": "steadiness", "text": "Listens empathetically and prioritizes trust and harmony in working relationships." },
+    { "id": "S3", "trait": "steadiness", "text": "Prefers steady, predictable workflows over abrupt, unannounced pivots." },
+    { "id": "S4", "trait": "steadiness", "text": "Follows through reliably and supports teammates quietly behind the scenes." },
+    { "id": "S5", "trait": "steadiness", "text": "Avoids aggressive confrontation and seeks constructive, diplomatic resolution." },
+    { "id": "S6", "trait": "steadiness", "text": "Values long-term loyalty and stability in commitments and partnerships." },
+
+    { "id": "C1", "trait": "conscientiousness", "text": "Demands empirical evidence, data, and clear logic before committing to a plan." },
+    { "id": "C2", "trait": "conscientiousness", "text": "Reviews work thoroughly to catch subtle defects and uphold high standards." },
+    { "id": "C3", "trait": "conscientiousness", "text": "Prefers structured processes, written specifications, and systematic analysis." },
+    { "id": "C4", "trait": "conscientiousness", "text": "Communicates carefully and objectively rather than emotionally." },
+    { "id": "C5", "trait": "conscientiousness", "text": "Plans contingencies carefully to minimize risk and avoid avoidable mistakes." },
+    { "id": "C6", "trait": "conscientiousness", "text": "Values accuracy, competence, and thoroughness over speed alone." }
+  ]
+}

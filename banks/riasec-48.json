@@ -1,0 +1,73 @@
+{
+  "framework": {
+    "slug": "riasec-48",
+    "name": "Holland Codes RIASEC Interest Markers (48 items)",
+    "description": "Forty-eight vocational and hobby interest markers across Realistic, Investigative, Artistic, Social, Enterprising, and Conventional domains, producing a 3-letter Holland code.",
+    "citation": "Armstrong, P. I., Allison, W., & Rounds, J. (2008). Development and initial validation of brief public domain RIASEC marker scales. Journal of Vocational Behavior, 73(2), 287-299.",
+    "source_url": "https://openpsychometrics.org/tests/RIASEC/",
+    "is_active": true
+  },
+  "traits": [
+    { "slug": "realistic", "name": "Realistic", "description": "Practical, hands-on work with tools, hardware, machines, or physical systems." },
+    { "slug": "investigative", "name": "Investigative", "description": "Analytical research, scientific inquiry, and intellectual problem-solving." },
+    { "slug": "artistic", "name": "Artistic", "description": "Creative expression, design, writing, music, and unstructured ideation." },
+    { "slug": "social", "name": "Social", "description": "Teaching, mentoring, counseling, and supporting people." },
+    { "slug": "enterprising", "name": "Enterprising", "description": "Leading, persuading, launching ventures, and competitive initiative." },
+    { "slug": "conventional", "name": "Conventional", "description": "Organizing data, structured systems, procedures, and precision." }
+  ],
+  "items": [
+    { "id": "R1", "trait": "realistic", "text": "Enjoys building, repairing, or assembling physical equipment and hardware." },
+    { "id": "R2", "trait": "realistic", "text": "Likes working with tools, electronics, or mechanical systems hands-on." },
+    { "id": "R3", "trait": "realistic", "text": "Prefers tangible, practical projects with visible physical outcomes." },
+    { "id": "R4", "trait": "realistic", "text": "Enjoys troubleshooting machinery, vehicles, or technical infrastructure." },
+    { "id": "R5", "trait": "realistic", "text": "Likes outdoor or craft activities such as woodworking, gardening, or field work." },
+    { "id": "R6", "trait": "realistic", "text": "Enjoys testing and calibrating physical instruments or gear." },
+    { "id": "R7", "trait": "realistic", "text": "Values practical utility and durability over abstract discussion." },
+    { "id": "R8", "trait": "realistic", "text": "Likes learning how physical devices work by taking them apart and fixing them." },
+
+    { "id": "I1", "trait": "investigative", "text": "Enjoys studying scientific theories, research papers, or technical documentation." },
+    { "id": "I2", "trait": "investigative", "text": "Likes solving complex analytical, mathematical, or logical puzzles." },
+    { "id": "I3", "trait": "investigative", "text": "Enjoys designing experiments or analyzing data to test hypotheses." },
+    { "id": "I4", "trait": "investigative", "text": "Spends time investigating root causes of complex technical or scientific problems." },
+    { "id": "I5", "trait": "investigative", "text": "Likes building models, algorithms, or structured explanations of how things work." },
+    { "id": "I6", "trait": "investigative", "text": "Values evidence, rigorous reasoning, and deep subject-matter mastery." },
+    { "id": "I7", "trait": "investigative", "text": "Enjoys exploring unfamiliar domains through independent reading and research." },
+    { "id": "I8", "trait": "investigative", "text": "Likes debating ideas based on empirical evidence rather than intuition alone." },
+
+    { "id": "A1", "trait": "artistic", "text": "Enjoys writing stories, essays, poetry, or expressive commentary." },
+    { "id": "A2", "trait": "artistic", "text": "Likes designing visual graphics, interfaces, photography, or artwork." },
+    { "id": "A3", "trait": "artistic", "text": "Enjoys composing, playing, or curating music and audio works." },
+    { "id": "A4", "trait": "artistic", "text": "Thrives in open-ended projects that reward originality and personal style." },
+    { "id": "A5", "trait": "artistic", "text": "Notices subtle aesthetic details in film, typography, architecture, or craft." },
+    { "id": "A6", "trait": "artistic", "text": "Prefers creative experimentation over rigid, standardized procedures." },
+    { "id": "A7", "trait": "artistic", "text": "Enjoys brainstorming unconventional concepts and imaginative metaphors." },
+    { "id": "A8", "trait": "artistic", "text": "Values self-expression and originality as central parts of their work." },
+
+    { "id": "S1", "trait": "social", "text": "Enjoys teaching, tutoring, or explaining concepts to help others learn." },
+    { "id": "S2", "trait": "social", "text": "Likes mentoring newcomers and supporting teammates' personal growth." },
+    { "id": "S3", "trait": "social", "text": "Enjoys facilitating group discussions, workshops, or community events." },
+    { "id": "S4", "trait": "social", "text": "Gets energized by helping people work through personal or interpersonal challenges." },
+    { "id": "S5", "trait": "social", "text": "Volunteers time or expertise for charitable, educational, or community causes." },
+    { "id": "S6", "trait": "social", "text": "Prefers collaborative, people-centered environments over solitary tasks." },
+    { "id": "S7", "trait": "social", "text": "Listens carefully to others' perspectives and builds trust across groups." },
+    { "id": "S8", "trait": "social", "text": "Measures success by the positive impact they have on other people's lives." },
+
+    { "id": "E1", "trait": "enterprising", "text": "Enjoys launching new projects, startups, or entrepreneurial initiatives." },
+    { "id": "E2", "trait": "enterprising", "text": "Likes pitching ideas, persuading audiences, and negotiating agreements." },
+    { "id": "E3", "trait": "enterprising", "text": "Naturally steps into leadership roles to organize people toward ambitious goals." },
+    { "id": "E4", "trait": "enterprising", "text": "Enjoys competitive environments, sales strategy, or market positioning." },
+    { "id": "E5", "trait": "enterprising", "text": "Is comfortable taking calculated risks to pursue high-upside opportunities." },
+    { "id": "E6", "trait": "enterprising", "text": "Likes influencing decisions, rallying support, and driving visible growth." },
+    { "id": "E7", "trait": "enterprising", "text": "Pays close attention to business models, leverage, and strategic advantage." },
+    { "id": "E8", "trait": "enterprising", "text": "Enjoys public speaking, debating, or representing a team or brand." },
+
+    { "id": "C1", "trait": "conventional", "text": "Enjoys organizing files, spreadsheets, budgets, or structured records." },
+    { "id": "C2", "trait": "conventional", "text": "Likes establishing clear checklists, workflows, and standard operating procedures." },
+    { "id": "C3", "trait": "conventional", "text": "Pays meticulous attention to accuracy, formatting, and regulatory details." },
+    { "id": "C4", "trait": "conventional", "text": "Prefers well-defined expectations, predictable schedules, and clean documentation." },
+    { "id": "C5", "trait": "conventional", "text": "Enjoys auditing systems, reconciling numbers, or verifying compliance." },
+    { "id": "C6", "trait": "conventional", "text": "Keeps projects on track with reliable tracking, calendars, and milestones." },
+    { "id": "C7", "trait": "conventional", "text": "Likes categorizing information so it can be retrieved cleanly and consistently." },
+    { "id": "C8", "trait": "conventional", "text": "Values dependability, orderliness, and methodical execution." }
+  ]
+}
