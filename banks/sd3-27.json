@@ -1,0 +1,46 @@
+{
+  "framework": {
+    "slug": "sd3-27",
+    "name": "Short Dark Triad (SD3, 27 items)",
+    "description": "Twenty-seven third-person items assessing Machiavellianism, Narcissism, and Psychopathy on a 1-5 agreement scale.",
+    "citation": "Jones, D. N., & Paulhus, D. L. (2014). Introducing the Short Dark Triad (SD3): A brief measure of dark personality traits. Assessment, 21(1), 28-41.",
+    "source_url": "https://doi.org/10.1177/1073191113514105",
+    "is_active": true
+  },
+  "traits": [
+    { "slug": "machiavellianism", "name": "Machiavellianism", "description": "Strategic manipulation, cynicism, and calculated self-interest." },
+    { "slug": "narcissism", "name": "Narcissism", "description": "Grandiose self-promotion, entitlement, and attention-seeking." },
+    { "slug": "psychopathy", "name": "Psychopathy", "description": "Callousness, low empathy, impulsivity, and rule-breaking." }
+  ],
+  "items": [
+    { "id": "M1", "trait": "machiavellianism", "text": "Believes it is unwise to reveal personal secrets to others." },
+    { "id": "M2", "trait": "machiavellianism", "text": "Uses clever manipulation when it helps get their way." },
+    { "id": "M3", "trait": "machiavellianism", "text": "Makes a point of getting important people on their side." },
+    { "id": "M4", "trait": "machiavellianism", "text": "Avoids direct conflict with others because people may be useful later." },
+    { "id": "M5", "trait": "machiavellianism", "text": "Keeps track of information they can leverage against others later." },
+    { "id": "M6", "trait": "machiavellianism", "text": "Waits for the right moment to get back at people who wronged them." },
+    { "id": "M7", "trait": "machiavellianism", "text": "Hides certain things from others because they do not need to know." },
+    { "id": "M8", "trait": "machiavellianism", "text": "Makes sure their plans benefit themselves rather than others." },
+    { "id": "M9", "trait": "machiavellianism", "text": "Assumes most people can be manipulated if approached strategically." },
+
+    { "id": "N1", "trait": "narcissism", "text": "Sees themselves as a natural leader whom others look up to." },
+    { "id": "N2", "trait": "narcissism", "text": "Dislikes being the center of attention.", "reverse_scored": true },
+    { "id": "N3", "trait": "narcissism", "text": "Believes group activities are dull without their presence." },
+    { "id": "N4", "trait": "narcissism", "text": "Knows they are special because people keep telling them so." },
+    { "id": "N5", "trait": "narcissism", "text": "Likes getting acquainted with important, high-status people." },
+    { "id": "N6", "trait": "narcissism", "text": "Feels embarrassed when someone compliments them.", "reverse_scored": true },
+    { "id": "N7", "trait": "narcissism", "text": "Has been compared to famous or unusually accomplished people." },
+    { "id": "N8", "trait": "narcissism", "text": "Considers themselves an average person.", "reverse_scored": true },
+    { "id": "N9", "trait": "narcissism", "text": "Insists on getting the respect they believe they deserve." },
+
+    { "id": "P1", "trait": "psychopathy", "text": "Likes to get revenge on authority figures." },
+    { "id": "P2", "trait": "psychopathy", "text": "Avoids dangerous or reckless situations.", "reverse_scored": true },
+    { "id": "P3", "trait": "psychopathy", "text": "Believes payback should be quick and harsh." },
+    { "id": "P4", "trait": "psychopathy", "text": "Frequently gets described as out of control or impulsive." },
+    { "id": "P5", "trait": "psychopathy", "text": "Shows callousness toward people who get in their way." },
+    { "id": "P6", "trait": "psychopathy", "text": "Makes sure anyone who messes with them always regrets it." },
+    { "id": "P7", "trait": "psychopathy", "text": "Has never gotten into trouble with rules or the law.", "reverse_scored": true },
+    { "id": "P8", "trait": "psychopathy", "text": "Takes risky, thrill-seeking actions with little concern for fallout." },
+    { "id": "P9", "trait": "psychopathy", "text": "Will say almost anything to get what they want in the moment." }
+  ]
+}

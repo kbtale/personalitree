@@ -1,0 +1,45 @@
+{
+  "framework": {
+    "slug": "four-temperaments-24",
+    "name": "Four Temperaments Scale (24 items)",
+    "description": "Twenty-four third-person markers measuring the classical Four Temperaments: Sanguine, Choleric, Melancholic, and Phlegmatic.",
+    "citation": "Eysenck, H. J. (1967). The Biological Basis of Personality. Charles C. Thomas. Open classical temperament inventory for PersonaliTree.",
+    "source_url": "https://openpsychometrics.org/tests/O4TS/",
+    "is_active": true
+  },
+  "traits": [
+    { "slug": "sanguine", "name": "Sanguine", "description": "Warm, talkative, optimistic, spontaneous, and socially lively." },
+    { "slug": "choleric", "name": "Choleric", "description": "Driven, assertive, ambitious, decisive, and action-oriented." },
+    { "slug": "melancholic", "name": "Melancholic", "description": "Thoughtful, analytical, conscientious, sensitive, and detail-focused." },
+    { "slug": "phlegmatic", "name": "Phlegmatic", "description": "Calm, steady, diplomatic, patient, and conflict-averse." }
+  ],
+  "items": [
+    { "id": "SA1", "trait": "sanguine", "text": "Radiates cheerful energy and easily sparks lively conversation with strangers." },
+    { "id": "SA2", "trait": "sanguine", "text": "Approaches life with humor, spontaneity, and contagious enthusiasm." },
+    { "id": "SA3", "trait": "sanguine", "text": "Thrives on social variety, fresh experiences, and expressive storytelling." },
+    { "id": "SA4", "trait": "sanguine", "text": "Bounces back quickly from disappointments with an upbeat attitude." },
+    { "id": "SA5", "trait": "sanguine", "text": "Enjoys entertaining others and keeping the mood light and engaging." },
+    { "id": "SA6", "trait": "sanguine", "text": "Jumps eagerly into new ideas even if follow-through sometimes drifts." },
+
+    { "id": "CH1", "trait": "choleric", "text": "Takes charge naturally and drives projects forward with strong determination." },
+    { "id": "CH2", "trait": "choleric", "text": "Sets ambitious goals and pursues them with fierce focus and urgency." },
+    { "id": "CH3", "trait": "choleric", "text": "Prefers direct, decisive action over lengthy hesitation or small talk." },
+    { "id": "CH4", "trait": "choleric", "text": "Stands firm under opposition and does not shy away from heated debate." },
+    { "id": "CH5", "trait": "choleric", "text": "Gets impatient with inefficiency, indecision, or lack of initiative." },
+    { "id": "CH6", "trait": "choleric", "text": "Values independence, competence, and measurable impact above popularity." },
+
+    { "id": "ME1", "trait": "melancholic", "text": "Reflects deeply on ideas, principles, and the underlying meaning of events." },
+    { "id": "ME2", "trait": "melancholic", "text": "Notices fine details and strives for careful, thorough craftsmanship." },
+    { "id": "ME3", "trait": "melancholic", "text": "Feels emotions thoughtfully and forms deep, loyal personal attachments." },
+    { "id": "ME4", "trait": "melancholic", "text": "Prefers quiet preparation and structured plans before stepping into action." },
+    { "id": "ME5", "trait": "melancholic", "text": "Can be prone to overthinking, self-doubt, or dwelling on imperfections." },
+    { "id": "ME6", "trait": "melancholic", "text": "Values sincerity, order, and intellectual or artistic depth." },
+
+    { "id": "PH1", "trait": "phlegmatic", "text": "Remains remarkably calm, even-tempered, and composed under stress." },
+    { "id": "PH2", "trait": "phlegmatic", "text": "Brings quiet dependability and a grounding presence to any group." },
+    { "id": "PH3", "trait": "phlegmatic", "text": "Prefers diplomatic compromise and avoids unnecessary conflict or drama." },
+    { "id": "PH4", "trait": "phlegmatic", "text": "Listens patiently without interrupting and accepts people as they are." },
+    { "id": "PH5", "trait": "phlegmatic", "text": "Moves at a steady, unhurried pace rather than rushing impulsively." },
+    { "id": "PH6", "trait": "phlegmatic", "text": "Values comfort, stability, and harmonious everyday routines." }
+  ]
+}

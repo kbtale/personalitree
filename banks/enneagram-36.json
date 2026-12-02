@@ -1,0 +1,67 @@
+{
+  "framework": {
+    "slug": "enneagram-36",
+    "name": "Enneagram Nine-Type Motivation Inventory (36 items)",
+    "description": "Thirty-six third-person markers assessing core motivations, anxieties, and behavioral patterns across Enneagram Types 1 through 9, yielding a primary type and adjacent wing.",
+    "citation": "Riso, D. R., & Hudson, R. (1999). The Wisdom of the Enneagram. Bantam Books. Open third-person Likert adaptation for PersonaliTree.",
+    "source_url": "https://www.enneagraminstitute.com/type-descriptions",
+    "is_active": true
+  },
+  "traits": [
+    { "slug": "type-1", "name": "Type 1 - The Reformer", "description": "Principled, purposeful, self-controlled, and perfectionistic." },
+    { "slug": "type-2", "name": "Type 2 - The Helper", "description": "Generous, empathetic, people-pleasing, and relationship-driven." },
+    { "slug": "type-3", "name": "Type 3 - The Achiever", "description": "Success-oriented, adaptable, driven, and image-conscious." },
+    { "slug": "type-4", "name": "Type 4 - The Individualist", "description": "Introspective, expressive, authentic, and emotionally deep." },
+    { "slug": "type-5", "name": "Type 5 - The Investigator", "description": "Analytical, perceptive, private, and self-sufficient." },
+    { "slug": "type-6", "name": "Type 6 - The Loyalist", "description": "Committed, security-oriented, vigilant, and skeptical." },
+    { "slug": "type-7", "name": "Type 7 - The Enthusiast", "description": "Spontaneous, versatile, optimistic, and novelty-seeking." },
+    { "slug": "type-8", "name": "Type 8 - The Challenger", "description": "Decisive, self-confident, protective, and confrontational." },
+    { "slug": "type-9", "name": "Type 9 - The Peacemaker", "description": "Receptive, steady, harmonious, and conflict-avoidant." }
+  ],
+  "items": [
+    { "id": "E1_1", "trait": "type-1", "text": "Holds themselves and others to strict ethical and quality standards." },
+    { "id": "E1_2", "trait": "type-1", "text": "Notices errors, inconsistencies, and ways systems could be improved immediately." },
+    { "id": "E1_3", "trait": "type-1", "text": "Feels strong internal pressure to do the right thing rather than take shortcuts." },
+    { "id": "E1_4", "trait": "type-1", "text": "Can become self-critical or frustrated when things fall short of their ideals." },
+
+    { "id": "E2_1", "trait": "type-2", "text": "Finds deep fulfillment in helping, supporting, and being needed by others." },
+    { "id": "E2_2", "trait": "type-2", "text": "Quickly senses what people around them need emotionally or practically." },
+    { "id": "E2_3", "trait": "type-2", "text": "Often puts other people's needs ahead of their own priorities." },
+    { "id": "E2_4", "trait": "type-2", "text": "Values warm personal appreciation and closeness in relationships." },
+
+    { "id": "E3_1", "trait": "type-3", "text": "Measures self-worth largely through visible achievement, competence, and results." },
+    { "id": "E3_2", "trait": "type-3", "text": "Adapts presentation and communication style smoothly to win over any audience." },
+    { "id": "E3_3", "trait": "type-3", "text": "Stays relentlessly focused on efficiency, metrics, and reaching the next milestone." },
+    { "id": "E3_4", "trait": "type-3", "text": "Fears failure or appearing unproductive and pushes through fatigue to perform." },
+
+    { "id": "E4_1", "trait": "type-4", "text": "Strives above all to express an authentic, distinctive personal identity." },
+    { "id": "E4_2", "trait": "type-4", "text": "Experiences emotions intensely and reflects deeply on personal meaning." },
+    { "id": "E4_3", "trait": "type-4", "text": "Often feels fundamentally different from or misunderstood by the mainstream." },
+    { "id": "E4_4", "trait": "type-4", "text": "Channels longing, aesthetics, or vulnerability into creative or personal expression." },
+
+    { "id": "E5_1", "trait": "type-5", "text": "Seeks deep mastery and objective understanding before engaging with the world." },
+    { "id": "E5_2", "trait": "type-5", "text": "Guards personal time, privacy, and mental energy carefully to avoid depletion." },
+    { "id": "E5_3", "trait": "type-5", "text": "Prefers observing and analyzing independently rather than relying on others." },
+    { "id": "E5_4", "trait": "type-5", "text": "Steps back emotionally during conflict to process situations with detached logic." },
+
+    { "id": "E6_1", "trait": "type-6", "text": "Anticipates risks, worst-case scenarios, and hidden vulnerabilities proactively." },
+    { "id": "E6_2", "trait": "type-6", "text": "Values trustworthy allies, clear commitments, and reliable safety structures." },
+    { "id": "E6_3", "trait": "type-6", "text": "Questions authority or motives carefully until trust has been earned." },
+    { "id": "E6_4", "trait": "type-6", "text": "Stands fiercely loyal to people, teams, or causes they have committed to." },
+
+    { "id": "E7_1", "trait": "type-7", "text": "Continuously seeks fresh ideas, adventures, and stimulating experiences." },
+    { "id": "E7_2", "trait": "type-7", "text": "Reframes setbacks optimistically and prefers keeping multiple exciting options open." },
+    { "id": "E7_3", "trait": "type-7", "text": "Gets restless with repetitive routines, restrictions, or prolonged discomfort." },
+    { "id": "E7_4", "trait": "type-7", "text": "Juggles several creative projects or interests simultaneously with high enthusiasm." },
+
+    { "id": "E8_1", "trait": "type-8", "text": "Speaks bluntly, confronts issues head-on, and dislikes passive-aggressive behavior." },
+    { "id": "E8_2", "trait": "type-8", "text": "Values personal autonomy and refuses to be controlled or intimidated by others." },
+    { "id": "E8_3", "trait": "type-8", "text": "Steps in decisively to protect underdogs or take charge during a crisis." },
+    { "id": "E8_4", "trait": "type-8", "text": "Projects strength and resilience rather than showing vulnerability openly." },
+
+    { "id": "E9_1", "trait": "type-9", "text": "Prioritizes peace, harmony, and mutual understanding over winning arguments." },
+    { "id": "E9_2", "trait": "type-9", "text": "Naturally sees merit in multiple perspectives and mediates between opposing sides." },
+    { "id": "E9_3", "trait": "type-9", "text": "Avoids direct confrontation and prefers steady, low-drama environments." },
+    { "id": "E9_4", "trait": "type-9", "text": "Sometimes postpones tough personal decisions or goes along to keep the peace." }
+  ]
+}

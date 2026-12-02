@@ -8,7 +8,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from core.exceptions import PersonaliTreeError
 from core.models import Framework, ProfileResult, Target
-from core.scoring.type_code import letter, scale_midpoint, type_code
+from core.scoring.type_code import letter, profile_summary, scale_midpoint, type_code
 from core.scraper.resolver import build_account_tree
 
 
@@ -112,6 +112,7 @@ def _instrument(
         "is_active": framework.is_active,
         "evaluated": result is not None,
         "type": type_code(framework, scores),
+        "summary_code": profile_summary(framework, scores),
         "type_declared": bool(traits)
         and all(trait.high_label and trait.low_label for trait in traits),
         "traits": _annotate(scores, labels),
@@ -133,15 +134,17 @@ def _annotate(
 
 
 def _type_lines(instrument: dict[str, Any]) -> list[str]:
-    """The type line: the code, why it is missing, or nothing at all."""
+    """The type line: the code, why it is missing, or summary code if present."""
     if instrument["type"]:
         return [f"    type: {instrument['type']}"]
-    if not instrument["type_declared"]:
-        return []
-    unanswered = sum(
-        1 for score in instrument["traits"].values() if score["average"] is None
-    )
-    return [f"    type: unavailable - {unanswered} trait(s) have no answers"]
+    if instrument["type_declared"]:
+        unanswered = sum(
+            1 for score in instrument["traits"].values() if score["average"] is None
+        )
+        return [f"    type: unavailable - {unanswered} trait(s) have no answers"]
+    if instrument.get("summary_code"):
+        return [f"    profile: {instrument['summary_code']}"]
+    return []
 
 
 def render_text(payload: dict[str, Any]) -> str:
