@@ -23,7 +23,7 @@ from core.scraper.identity import (
     profile_exists,
     signals_for,
 )
-from core.scraper.platforms import PLATFORMS, PlatformSpec
+from core.scraper.platforms import PLATFORMS, PlatformSpec, select_platforms
 from core.scraper.throttle import HostPacer, fetch
 
 logger = logging.getLogger(__name__)
@@ -128,13 +128,14 @@ async def _check_platform(
 async def resolve_username(
     context: ProbeContext,
     username: str,
+    platforms: Iterable[PlatformSpec] | None = None,
 ) -> list[PlatformCandidate]:
-    """Resolve a username across all configured platforms."""
+    """Resolve a username across the selected platforms."""
     semaphore = asyncio.Semaphore(CONCURRENCY_LIMIT)
+    selected = list(PLATFORMS if platforms is None else platforms)
 
     tasks = [
-        _check_platform(context, platform, username, semaphore)
-        for platform in PLATFORMS
+        _check_platform(context, platform, username, semaphore) for platform in selected
     ]
 
     results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -150,9 +151,19 @@ async def resolve_username(
         "Resolved '%s': %d/%d platforms confirmed",
         username,
         len(confirmed),
-        len(PLATFORMS),
+        len(selected),
     )
     return confirmed
+
+
+async def _read_selector_text(page: Page, selector: str) -> str:
+    """Read text or meta content attribute from a CSS selector."""
+    element = await page.query_selector(selector)
+    if not element:
+        return ""
+    if selector.lstrip().lower().startswith("meta"):
+        return await element.get_attribute("content") or ""
+    return await element.inner_text()
 
 
 async def extract_bio_links(page: Page, platform_result: PlatformCandidate) -> BioLinks:
@@ -165,9 +176,7 @@ async def extract_bio_links(page: Page, platform_result: PlatformCandidate) -> B
 
     try:
         if bio_selector:
-            element = await page.query_selector(bio_selector)
-            if element:
-                bio_text = await element.inner_text()
+            bio_text = await _read_selector_text(page, bio_selector)
         else:
             meta = await page.query_selector("meta[property='og:description']")
             if meta:
@@ -236,61 +245,117 @@ def _remember(known: KnownProfiles, result: PlatformCandidate) -> None:
     known["urls"].add(canonical_url(result["url"]))
 
 
-async def build_discovery_tree(
-    target_id: int,
+@dataclass(frozen=True)
+class DiscoveryOptions:
+    """Configuration for a discovery tree traversal."""
+
+    max_depth: int = MAX_DISCOVERY_DEPTH
+    platform_names: Iterable[str] | None = None
+    platform_categories: Iterable[str] | None = None
+
+
+async def _explore_queue(
+    target: Target,
+    browser: StealthBrowser,
     pacer: HostPacer,
-    max_depth: int = MAX_DISCOVERY_DEPTH,
-) -> None:
-    """
-    Main entry point for identity discovery.
-    Resolves usernames across platforms, reads the handles their bios point at,
-    and resolves those handles one level deeper.
-    """
-    target = await asyncio.to_thread(Target.objects.fetch, target_id)
+    known: KnownProfiles,
+    *,
+    options: DiscoveryOptions,
+) -> set[str]:
+    """Walk the handle discovery queue using an active browser session."""
     seed = target.seed_username
-    known = await asyncio.to_thread(_known_profiles, target)
     seen_usernames: set[str] = {seed.lower()}
     queue: list[tuple[str, int, bool]] = [(seed, 0, False)]
     capped = False
 
-    options = await browser_options()
-    async with StealthBrowser(**options) as browser:
-        while queue and not capped:
-            username, depth, from_bio = queue.pop(0)
+    platforms: list[PlatformSpec] | None = None
+    if options.platform_names is not None or options.platform_categories is not None:
+        platforms = select_platforms(
+            names=options.platform_names,
+            categories=options.platform_categories,
+            platforms=PLATFORMS,
+        )
 
-            if depth > max_depth:
-                continue
+    while queue and not capped:
+        username, depth, from_bio = queue.pop(0)
+        if depth > options.max_depth:
+            continue
 
-            logger.info("Resolving '%s' (depth %d/%d)", username, depth, max_depth)
+        logger.info("Resolving '%s' (depth %d/%d)", username, depth, options.max_depth)
 
-            context = ProbeContext(
-                browser=browser,
-                pacer=pacer,
-                known=known,
-                from_bio=from_bio,
+        context = ProbeContext(
+            browser=browser,
+            pacer=pacer,
+            known=known,
+            from_bio=from_bio,
+        )
+        confirmed = (
+            await resolve_username(context, username)
+            if platforms is None
+            else await resolve_username(context, username, platforms)
+        )
+
+        for result in confirmed:
+            await asyncio.to_thread(
+                _save_discovered_account,
+                target,
+                result,
             )
-            confirmed = await resolve_username(context, username)
+            _remember(known, result)
 
-            for result in confirmed:
-                await asyncio.to_thread(
-                    _save_discovered_account,
-                    target,
-                    result,
+            if _extend_queue(
+                queue,
+                seen_usernames,
+                result["links"]["handles"],
+                depth,
+            ):
+                logger.warning(
+                    "Discovery cap of %d candidates reached for '%s'",
+                    MAX_DISCOVERY_CANDIDATES,
+                    seed,
                 )
-                _remember(known, result)
+                capped = True
 
-                if _extend_queue(
-                    queue,
-                    seen_usernames,
-                    result["links"]["handles"],
-                    depth,
-                ):
-                    logger.warning(
-                        "Discovery cap of %d candidates reached for '%s'",
-                        MAX_DISCOVERY_CANDIDATES,
-                        seed,
-                    )
-                    capped = True
+    return seen_usernames
+
+
+async def build_discovery_tree(
+    target_id: int,
+    pacer: HostPacer,
+    max_depth: int = MAX_DISCOVERY_DEPTH,
+    *,
+    browser: StealthBrowser | None = None,
+    options: DiscoveryOptions | None = None,
+) -> None:
+    """
+    Main entry point for identity discovery.
+    Resolves usernames across platforms, reads the handles their bios point at,
+    and resolves those handles deeper up to max_depth.
+    """
+    target = await asyncio.to_thread(Target.objects.fetch, target_id)
+    seed = target.seed_username
+    known = await asyncio.to_thread(_known_profiles, target)
+    known["handles"].add(seed.lower())
+    run_options = options or DiscoveryOptions(max_depth=max_depth)
+
+    if browser is not None:
+        seen_usernames = await _explore_queue(
+            target,
+            browser,
+            pacer,
+            known,
+            options=run_options,
+        )
+    else:
+        launch_options = await browser_options()
+        async with StealthBrowser(**launch_options) as managed_browser:
+            seen_usernames = await _explore_queue(
+                target,
+                managed_browser,
+                pacer,
+                known,
+                options=run_options,
+            )
 
     logger.info(
         "Discovery tree complete for '%s': %d unique handles explored",

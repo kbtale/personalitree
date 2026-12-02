@@ -39,6 +39,17 @@ def test_canonical_url_ignores_case_trailing_slash_and_query():
     )
 
 
+def test_canonical_url_preserves_identity_query_parameters():
+    alice = canonical_url("https://news.ycombinator.com/user?id=Alice")
+    bob = canonical_url("https://news.ycombinator.com/user?id=Bob")
+    assert alice == "news.ycombinator.com/user?id=alice"
+    assert alice != bob
+    assert (
+        canonical_url("https://account.xbox.com/en-us/profile?gamertag=Hero")
+        == "account.xbox.com/en-us/profile?gamertag=hero"
+    )
+
+
 def test_a_clean_200_proves_existence():
     assert profile_exists(
         "https://github.com/seed_user",

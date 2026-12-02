@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from typing import TypedDict
+from urllib.parse import urlsplit
 
 from playwright.async_api import Error as PlaywrightError, Page
 
@@ -11,15 +12,20 @@ from core.scraper.throttle import HostPacer, fetch
 
 logger = logging.getLogger(__name__)
 
-LOGIN_INDICATORS = [
+LOGIN_URL_SEGMENTS = (
+    "/login",
+    "/signin",
+    "/sign-in",
+    "/accounts/login",
+    "/i/flow/login",
+    "/auth/login",
+)
+
+LOGIN_FORM_INDICATORS = (
     "input[type='password']",
-    "[name='login']",
-    "[name='signin']",
-    "[href*='/login']",
-    "[href*='/signin']",
-    "[aria-label*='log in' i]",
-    "[aria-label*='sign in' i]",
-]
+    "form[action*='login']",
+    "form[action*='signin']",
+)
 
 
 class LoginSelectors(TypedDict):
@@ -66,11 +72,15 @@ PLATFORM_LOGIN_SELECTORS: dict[str, LoginSelectors] = {
 
 
 async def detect_login_wall(page: Page) -> bool:
-    """Check if the current page is behind a login wall."""
-    for selector in LOGIN_INDICATORS:
+    """Check if the page redirected to a login route or shows a login form."""
+    path = urlsplit(page.url).path.lower()
+    if any(segment in path for segment in LOGIN_URL_SEGMENTS):
+        return True
+
+    for selector in LOGIN_FORM_INDICATORS:
         try:
             element = await page.query_selector(selector)
-            if element:
+            if element and await element.is_visible():
                 return True
         except PlaywrightError:
             continue

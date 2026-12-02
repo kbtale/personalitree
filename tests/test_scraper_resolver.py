@@ -103,6 +103,11 @@ class _StubBrowser:
     async def new_page(self):
         return self._page
 
+    @staticmethod
+    async def close_page(page):
+        if not page.is_closed():
+            await page.close()
+
 
 def _pacer() -> HostPacer:
     return HostPacer(delay=0.0, concurrency=1, budget=50, retries=0)
@@ -238,3 +243,89 @@ def test_a_soft_404_records_nothing(monkeypatch):
     asyncio.run(resolver.build_discovery_tree(target.pk, _pacer()))
 
     assert DiscoveredAccount.objects.filter(target=target).count() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_fresh_target_depth_zero_gets_handle_matches_seed_confidence(monkeypatch):
+    target = Target.objects.create(seed_username="seed_user")
+    monkeypatch.setattr(resolver, "browser_options", _stub_options)
+    monkeypatch.setattr(resolver, "PLATFORMS", [PLATFORM])
+
+    class _CleanBrowser(_StubBrowser):
+        async def new_page(self):
+            return _Page(html=CLEAN_HTML)
+
+    monkeypatch.setattr(resolver, "StealthBrowser", _CleanBrowser)
+
+    asyncio.run(resolver.build_discovery_tree(target.pk, _pacer()))
+
+    account = DiscoveredAccount.objects.get(target=target, platform_name="github")
+    assert Signal.HANDLE_MATCHES_SEED in account.signals
+    assert account.confidence >= 0.4
+
+
+def test_meta_bio_selector_reads_content_attribute():
+    class _MetaElement:
+        async def inner_text(self):
+            return ""
+
+        async def get_attribute(self, name):
+            if name == "content":
+                return "Follow @instahandle at https://example.org/insta"
+            return None
+
+    class _MetaPage(_Page):
+        async def query_selector(self, selector):
+            if selector == "meta[property='og:description']":
+                return _MetaElement()
+            return None
+
+    candidate = _candidate()
+    candidate["bio_selector"] = "meta[property='og:description']"
+
+    links = asyncio.run(resolver.extract_bio_links(_MetaPage(), candidate))
+
+    assert links["handles"] == ["instahandle"]
+    assert links["urls"] == ["https://example.org/insta"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_discovery_reuses_passed_browser_and_respects_platform_filter(monkeypatch):
+    target = Target.objects.create(seed_username="seed_user")
+    launched = {"count": 0}
+
+    class _CountingBrowser(_StubBrowser):
+        async def __aenter__(self):
+            launched["count"] += 1
+            return self
+
+        async def new_page(self):
+            return _Page(html=CLEAN_HTML)
+
+    monkeypatch.setattr(resolver, "StealthBrowser", _CountingBrowser)
+    monkeypatch.setattr(resolver, "browser_options", _stub_options)
+
+    other_platform: PlatformSpec = {
+        "name": "gitlab",
+        "url": "https://gitlab.com/{username}",
+        "bio_selector": ".bio",
+    }
+    monkeypatch.setattr(resolver, "PLATFORMS", [PLATFORM, other_platform])
+
+    shared_browser = _CountingBrowser()
+    asyncio.run(
+        resolver.build_discovery_tree(
+            target.pk,
+            _pacer(),
+            browser=shared_browser,
+            options=resolver.DiscoveryOptions(platform_names={"github"}),
+        )
+    )
+
+    assert launched["count"] == 0
+    platforms = list(
+        DiscoveredAccount.objects.filter(target=target).values_list(
+            "platform_name", flat=True
+        )
+    )
+    assert platforms == ["github"]
