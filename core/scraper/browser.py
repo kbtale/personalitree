@@ -80,8 +80,11 @@ class StealthBrowser:
                 await asyncio.to_thread(_install_chromium)
                 self._browser = await self._playwright.chromium.launch(**launch_args)
         except (PlaywrightError, subprocess.SubprocessError) as exc:
+            logger.exception("StealthBrowser launch failed")
             await self._shutdown()
-            raise BrowserLaunchError(str(exc)) from exc
+            raise BrowserLaunchError(
+                "Headless browser failed to launch; check server logs for details."
+            ) from exc
 
         logger.info("StealthBrowser launched (proxy=%s)", self._proxy_url or "none")
         return self

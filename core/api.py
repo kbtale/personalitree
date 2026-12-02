@@ -7,6 +7,7 @@ Never exposes scraping triggers, target mutations, settings, or burner credentia
 
 import asyncio
 import json
+import re
 from typing import Any
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -29,6 +30,32 @@ from core.self_analysis import (
     load_bank,
 )
 
+WINDOWS_PATH_PATTERN = re.compile(r"[A-Za-z]:\\[^\s\"']+")
+POSIX_PATH_PATTERN = re.compile(r"/(?:Users|home|var|tmp|opt|etc|app)/[^\s\"']+")
+
+
+def sanitize_public_error(raw: str) -> str:
+    """Map raw internal exceptions to safe user-facing messages with zero path leaks."""
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    lowered = text.lower()
+    if (
+        "browsertype.launch" in lowered
+        or "executable doesn't exist" in lowered
+        or "playwright" in lowered
+        or "headless browser failed" in lowered
+    ):
+        return "Headless browser failed to start. Check local server logs for details."
+    if "no scraped content" in lowered:
+        return "No public profile content was collected for this target."
+    if "is not configured" in lowered or "api_key" in lowered:
+        return "LLM provider credentials are not configured."
+    if WINDOWS_PATH_PATTERN.search(text) or POSIX_PATH_PATTERN.search(text):
+        return "Run failed due to a local environment error. Check server logs."
+    first_line = text.splitlines()[0].strip()
+    return first_line[:180]
+
 
 def _read_json(request: HttpRequest) -> dict[str, Any] | None:
     try:
@@ -48,7 +75,7 @@ def reports_list(request: HttpRequest) -> JsonResponse:
             "username": target.seed_username,
             "status": target.status,
             "attempts": target.attempts,
-            "last_error": target.last_error,
+            "last_error": sanitize_public_error(target.last_error),
             "created_at": target.created_at.isoformat(),
             "accounts_count": target.discovered_accounts.count(),
             "instruments_count": target.profile_results.count(),
@@ -66,7 +93,11 @@ def report_detail(request: HttpRequest, target_id: int) -> JsonResponse:
         target = Target.objects.fetch(target_id)
     except TargetNotFoundError as exc:
         return JsonResponse({"error": str(exc)}, status=404)
-    return JsonResponse(build_payload(target))
+    payload = build_payload(target)
+    payload["target"]["last_error"] = sanitize_public_error(
+        payload["target"].get("last_error", "")
+    )
+    return JsonResponse(payload)
 
 
 @require_GET
@@ -125,13 +156,13 @@ def analyze_writing(request: HttpRequest) -> JsonResponse:
     except (MissingCredentialError, UnsupportedProviderError) as exc:
         return JsonResponse(
             {
-                "error": str(exc),
+                "error": sanitize_public_error(str(exc)),
                 "code": "provider_unconfigured",
             },
             status=503,
         )
     except LLMError as exc:
-        return JsonResponse({"error": str(exc)}, status=502)
+        return JsonResponse({"error": sanitize_public_error(str(exc))}, status=502)
 
     return JsonResponse(report)
 

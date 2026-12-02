@@ -111,3 +111,27 @@ def test_studio_root_returns_html():
     response = client.get("/")
     assert response.status_code == 200
     assert "text/html" in response["Content-Type"]
+
+
+def test_api_sanitizes_local_paths_and_playwright_banners_from_errors(target):
+    target.status = target.Status.FAILED
+    target.last_error = (
+        r"BrowserType.launch: Executable doesn't exist at "
+        r"C:\Users\Alice\AppData\Local\ms-playwright\chrome.exe"
+    )
+    target.save(update_fields=["status", "last_error"])
+
+    client = Client()
+    list_row = client.get("/api/reports/").json()["targets"][0]
+    detail = client.get(f"/api/reports/{target.pk}/").json()
+
+    for error_text in (list_row["last_error"], detail["target"]["last_error"]):
+        assert "C:\\Users" not in error_text
+        assert "Alice" not in error_text
+        assert "ms-playwright" not in error_text
+        assert "Headless browser failed" in error_text
+
+    target.last_error = "Failed reading /home/bob/secret/file.txt"
+    target.save(update_fields=["last_error"])
+    detail_posix = client.get(f"/api/reports/{target.pk}/").json()
+    assert "/home/bob" not in detail_posix["target"]["last_error"]
