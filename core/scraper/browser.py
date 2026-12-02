@@ -3,6 +3,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
 import random
+import subprocess
+import sys
 from types import TracebackType
 from typing import Any
 
@@ -39,6 +41,23 @@ USER_AGENTS = [
 ]
 
 
+def _is_missing_browser_error(exc: PlaywrightError) -> bool:
+    message = str(exc).lower()
+    return (
+        "executable doesn't exist" in message
+        or "please run the following command" in message
+    )
+
+
+def _install_chromium() -> None:
+    """Install Playwright's Chromium binary via the current Python interpreter."""
+    logger.info("Playwright Chromium binary missing; installing automatically...")
+    subprocess.run(
+        [sys.executable, "-m", "playwright", "install", "chromium"],
+        check=True,
+    )
+
+
 class StealthBrowser:
     """Async context manager owning one browser and a reused browsing context."""
 
@@ -53,8 +72,14 @@ class StealthBrowser:
         launch_args = self._launch_args()
         try:
             self._playwright = await async_playwright().start()
-            self._browser = await self._playwright.chromium.launch(**launch_args)
-        except PlaywrightError as exc:
+            try:
+                self._browser = await self._playwright.chromium.launch(**launch_args)
+            except PlaywrightError as exc:
+                if not _is_missing_browser_error(exc):
+                    raise
+                await asyncio.to_thread(_install_chromium)
+                self._browser = await self._playwright.chromium.launch(**launch_args)
+        except (PlaywrightError, subprocess.SubprocessError) as exc:
             await self._shutdown()
             raise BrowserLaunchError(str(exc)) from exc
 

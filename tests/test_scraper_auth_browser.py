@@ -1,9 +1,11 @@
 import asyncio
 
+from playwright.async_api import Error as PlaywrightError
 import pytest
 
+from core.scraper import browser as browser_mod
 from core.scraper.auth import detect_login_wall
-from core.scraper.browser import _get_proxy_url
+from core.scraper.browser import StealthBrowser, _get_proxy_url
 from core.scraper.extractor import scrape_profile_content
 from core.scraper.platforms import PLATFORMS, select_platforms
 
@@ -105,3 +107,43 @@ def test_scrape_profile_content_returns_text_and_metadata():
     assert result["raw_text"] == "Hello world"
     assert result["metadata"]["platform"] == "github"
     assert result["metadata"]["title"] == "Octocat Profile"
+
+
+def test_stealth_browser_auto_installs_missing_chromium_and_retries(monkeypatch):
+    calls = {"launch": 0, "installed": 0}
+
+    class _FakeBrowserInstance:
+        async def close(self):
+            return None
+
+    class _FakeChromium:
+        async def launch(self, **kwargs):
+            calls["launch"] += 1
+            if calls["launch"] == 1:
+                raise PlaywrightError("Executable doesn't exist at /tmp/chrome")
+            return _FakeBrowserInstance()
+
+    class _FakePlaywright:
+        chromium = _FakeChromium()
+
+        async def stop(self):
+            return None
+
+    class _FakeStarter:
+        async def start(self):
+            return _FakePlaywright()
+
+    def _fake_install():
+        calls["installed"] += 1
+
+    monkeypatch.setattr(browser_mod, "async_playwright", lambda: _FakeStarter())
+    monkeypatch.setattr(browser_mod, "_install_chromium", _fake_install)
+
+    async def _run():
+        async with StealthBrowser():
+            pass
+
+    asyncio.run(_run())
+
+    assert calls["installed"] == 1
+    assert calls["launch"] == 2
