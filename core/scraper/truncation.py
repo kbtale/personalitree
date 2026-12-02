@@ -69,9 +69,17 @@ def prepare_llm_payload(target_id: int) -> str:
 
     cutoff = timezone.now() - timedelta(days=timeframe_months * 30)
 
-    scrapes = RawScrape.objects.filter(
-        target_id=target_id, scraped_at__gte=cutoff
-    ).order_by("-scraped_at")[:max_posts]
+    scrapes = list(
+        RawScrape.objects.filter(target_id=target_id, scraped_at__gte=cutoff)
+        .select_related("account")
+        .order_by("-scraped_at")[:max_posts]
+    )
+    scrapes.sort(
+        key=lambda item: (
+            -(item.account.confidence if item.account else 0.0),
+            -item.scraped_at.timestamp(),
+        )
+    )
 
     chunks = [
         _format_chunk(scrape) for scrape in scrapes if scrape.raw_text_dump.strip()

@@ -5,6 +5,7 @@ import pytest
 from core.models import DiscoveredAccount, RawScrape, Target
 from core.scraper import resolver
 from core.scraper.extractor import scrape_profile_content
+from core.scraper.identity import normalize_display_name, profile_exists
 from core.scraper.platforms import match_platform_url
 from core.scraper.tasks import _save_raw_scrape
 from core.scraper.throttle import HostPacer
@@ -186,3 +187,136 @@ def test_structured_extractor_prefers_evaluated_clean_text():
     )
 
     assert result["raw_text"] == "Line one\n\nLine two"
+
+
+def test_bot_challenge_and_soft_404_pages_are_rejected():
+    platform = {
+        "name": "codeberg",
+        "url": "https://codeberg.org/{username}",
+        "bio_selector": None,
+        "not_found_markers": ("page not found",),
+    }
+    assert not profile_exists(
+        "https://codeberg.org/kbtale",
+        "https://codeberg.org/kbtale",
+        "<html>Access denied, old Chrome version.</html>",
+        platform,
+    )
+    assert not profile_exists(
+        "https://ko-fi.com/kbtale",
+        "https://ko-fi.com/kbtale",
+        "<html>ko-fi.com Performing security verification</html>",
+        platform,
+    )
+
+
+def test_normalize_display_name_strips_platform_titles_and_handles():
+    assert (
+        normalize_display_name("kbtale (Carlos Bolívar) · GitHub", "kbtale")
+        == "carlos bolívar"
+    )
+    assert (
+        normalize_display_name("Carlos Bolívar (@kbtale) · GitLab", "kbtale")
+        == "carlos bolívar"
+    )
+    assert normalize_display_name("kbtale", "kbtale") == ""
+
+
+def test_batch_corroboration_elevates_matching_names_over_unrelated_collisions():
+    confirmed = [
+        {
+            "platform": "github",
+            "url": "https://github.com/kbtale",
+            "username": "kbtale",
+            "display_name": "kbtale (Carlos Bolívar) · GitHub",
+            "confidence": 0.4,
+            "signals": ["existence_proven", "handle_matches_seed"],
+            "bio_selector": None,
+            "links": {"urls": [], "handles": []},
+        },
+        {
+            "platform": "gitlab",
+            "url": "https://gitlab.com/kbtale",
+            "username": "kbtale",
+            "display_name": "Carlos Bolívar (@kbtale) · GitLab",
+            "confidence": 0.4,
+            "signals": ["existence_proven", "handle_matches_seed"],
+            "bio_selector": None,
+            "links": {"urls": [], "handles": []},
+        },
+        {
+            "platform": "blogger",
+            "url": "https://kbtale.blogspot.com",
+            "username": "kbtale",
+            "display_name": "Amanda Lynne",
+            "confidence": 0.4,
+            "signals": ["existence_proven", "handle_matches_seed"],
+            "bio_selector": None,
+            "links": {"urls": [], "handles": []},
+        },
+    ]
+    known = {"handles": {"kbtale"}, "names": set(), "urls": set()}
+
+    resolver._corroborate_batch(confirmed, known, from_bio=False)
+
+    assert confirmed[0]["confidence"] == 0.7
+    assert confirmed[1]["confidence"] == 0.7
+    assert confirmed[2]["confidence"] == 0.4
+
+
+def test_extract_bio_links_reads_rel_me_and_sidebar_selectors():
+    class _SidebarPage:
+        async def query_selector(self, selector):
+            return None
+
+        async def content(self):
+            return (
+                '<html><body><a rel="me" href="https://x.com/real_handle">X</a>'
+                "</body></html>"
+            )
+
+        async def evaluate(self, script, selectors):
+            return [
+                "https://github.com/kbtale",
+                "https://dev.to/real_handle",
+            ]
+
+    candidate = {
+        "platform": "github",
+        "url": "https://github.com/kbtale",
+        "username": "kbtale",
+        "display_name": "Carlos Bolívar",
+        "confidence": 0.4,
+        "signals": [],
+        "bio_selector": ".p-note .js-user-profile-bio",
+        "links": {"urls": [], "handles": []},
+    }
+
+    links = asyncio.run(resolver.extract_bio_links(_SidebarPage(), candidate))
+
+    assert "https://dev.to/real_handle" in links["urls"]
+    assert "https://x.com/real_handle" in links["urls"]
+    assert "https://github.com/kbtale" not in links["urls"]
+
+
+def test_extractor_drops_bot_challenge_and_login_shell_dumps():
+    class _NoisyPage:
+        url = "https://www.instagram.com/kbtale"
+
+        async def evaluate(self, script, selectors):
+            return "Log In\nSign Up\nMeta\nAbout\nBlog"
+
+        async def title(self):
+            return "Instagram"
+
+    class _DummyBrowser:
+        async def human_scroll(self, page, steps=6):
+            return None
+
+        async def random_delay(self, min_s=0.1, max_s=0.2):
+            return None
+
+    result = asyncio.run(
+        scrape_profile_content(_DummyBrowser(), _NoisyPage(), "instagram")
+    )
+    assert result["raw_text"] == ""
