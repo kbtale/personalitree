@@ -6,9 +6,15 @@ import asyncio
 from collections.abc import Sequence
 import json
 import logging
+import re
 from typing import TypedDict
 
-from core.exceptions import LLMError, LLMResponseError, QuestionnaireError
+from core.exceptions import (
+    EmptyPayloadError,
+    LLMError,
+    LLMResponseError,
+    QuestionnaireError,
+)
 from core.llm.prompts import build_evaluation_prompt
 from core.llm.router import generate_llm_response
 from core.models import Framework, Question, QuestionnaireResponse, Target
@@ -32,10 +38,25 @@ class Answer(TypedDict):
     score: int
 
 
+FENCED_BLOCK_PATTERN = re.compile(
+    r"```(?:json)?\s*(.*?)\s*```",
+    re.DOTALL | re.IGNORECASE,
+)
+
+
+def _extract_json_text(raw_response: str) -> str:
+    """Strip markdown code fences if the model wrapped its JSON output."""
+    text = raw_response.strip()
+    match = FENCED_BLOCK_PATTERN.search(text)
+    if match:
+        return match.group(1).strip()
+    return text
+
+
 def parse_score_items(raw_response: str) -> list[ScoreItem]:
     """Parse the JSON array returned by the LLM into validated score items."""
     try:
-        payload = json.loads(raw_response)
+        payload = json.loads(_extract_json_text(raw_response))
     except json.JSONDecodeError as exc:
         raise LLMResponseError("response is not valid JSON") from exc
 
@@ -48,7 +69,11 @@ def parse_score_items(raw_response: str) -> list[ScoreItem]:
             raise LLMResponseError("score entry is not an object")
         question_id = entry.get("id")
         score = entry.get("score")
-        if not isinstance(question_id, str) or not isinstance(score, int):
+        if (
+            not isinstance(question_id, str)
+            or isinstance(score, bool)
+            or not isinstance(score, int)
+        ):
             raise LLMResponseError("score entry needs a string id and integer score")
         items.append({"id": question_id, "score": score})
     return items
@@ -105,10 +130,10 @@ async def run_evaluation_pipeline(target_id: int) -> None:
 
     payload = await asyncio.to_thread(prepare_llm_payload, target_id)
     if not payload:
-        logger.warning("No payload for target %d", target_id)
-        return
+        raise EmptyPayloadError(f"no scraped content available for target {target_id}")
 
     frameworks = await asyncio.to_thread(load_frameworks)
+    await asyncio.to_thread(_mark_evaluating, target)
 
     try:
         for framework in frameworks:
@@ -154,6 +179,11 @@ def _store_scores(target: Target, answers: list[Answer]) -> None:
         )
 
 
+def _mark_evaluating(target: Target) -> None:
+    target.status = Target.Status.EVALUATING
+    target.save(update_fields=["status"])
+
+
 def _mark_completed(target: Target) -> None:
     target.status = Target.Status.COMPLETED
-    target.save()
+    target.save(update_fields=["status"])

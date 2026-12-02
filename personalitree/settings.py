@@ -11,6 +11,7 @@ Docs: https://docs.djangoproject.com/en/5.1/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 from core.constants import SCRAPE_TASK_TIMEOUT_SECONDS
@@ -45,9 +46,29 @@ def env_list(key: str, default: str = "") -> list[str]:
 # 1. Security
 # ============================================================
 
+INSECURE_SECRET_KEYS = frozenset(
+    {
+        "",
+        "insecure-dev-key-change-me",
+        "change-me-to-a-random-secret-key",
+    }
+)
+
+
+def validate_secret_key(secret_key: str, *, debug: bool) -> None:
+    """Refuse to boot with a placeholder secret key when DEBUG is disabled."""
+    if not debug and secret_key.strip() in INSECURE_SECRET_KEYS:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY must be set to a strong random value when "
+            "DJANGO_DEBUG is False"
+        )
+
+
 SECRET_KEY = env("DJANGO_SECRET_KEY", "insecure-dev-key-change-me")
 
 DEBUG = env_bool("DJANGO_DEBUG", default=True)
+
+validate_secret_key(SECRET_KEY, debug=DEBUG)
 
 ALLOWED_HOSTS: list[str] = env_list(
     "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0"
