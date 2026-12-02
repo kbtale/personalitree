@@ -148,7 +148,7 @@ async def _scrape_account(
             await asyncio.to_thread(
                 _save_raw_scrape,
                 target_id,
-                account.platform_name,
+                account,
                 content["raw_text"],
                 content["metadata"],
             )
@@ -162,15 +162,17 @@ async def _scrape_account(
 
 def _save_raw_scrape(
     target_id: int,
-    platform_name: str,
+    account: DiscoveredAccount,
     raw_text: str,
     metadata: dict[str, Any],
 ) -> None:
     target = Target.objects.fetch(target_id)
     RawScrape.objects.update_or_create(
         target=target,
-        platform_name=platform_name,
+        platform_name=account.platform_name,
+        username=account.username,
         defaults={
+            "account": account,
             "raw_text_dump": raw_text,
             "metadata_json": metadata,
         },

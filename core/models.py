@@ -51,21 +51,41 @@ class Target(models.Model):
 class DiscoveredAccount(models.Model):
     """A social media profile discovered for a target."""
 
+    class DiscoverySource(models.TextChoices):
+        SEED = "seed", "Seed"
+        BIO_HANDLE = "bio_handle", "Bio Handle"
+        BIO_URL = "bio_url", "Bio URL"
+        LINK_HUB = "link_hub", "Link Hub"
+
     target = models.ForeignKey(
         Target,
         on_delete=models.CASCADE,
         related_name="discovered_accounts",
     )
+    parent_account = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="children",
+    )
     platform_name = models.CharField(max_length=100)
     url = models.URLField(max_length=500)
     username = models.CharField(max_length=255)
     display_name = models.CharField(max_length=255, blank=True, default="")
+    depth = models.PositiveSmallIntegerField(default=0)
+    discovered_via = models.CharField(
+        max_length=32,
+        choices=DiscoverySource.choices,
+        default=DiscoverySource.SEED,
+    )
     confidence = models.FloatField(default=0.0)
     signals = models.JSONField(default=list, blank=True)
+    verified_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         unique_together = ("target", "platform_name", "username")
-        ordering = ("platform_name",)
+        ordering = ("depth", "platform_name", "username")
 
     def __str__(self) -> str:
         return f"{self.platform_name}: {self.username}"
@@ -79,13 +99,21 @@ class RawScrape(models.Model):
         on_delete=models.CASCADE,
         related_name="raw_scrapes",
     )
+    account = models.ForeignKey(
+        DiscoveredAccount,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="scrapes",
+    )
     platform_name = models.CharField(max_length=100)
+    username = models.CharField(max_length=255, blank=True, default="")
     raw_text_dump = models.TextField(blank=True, default="")
     metadata_json = models.JSONField(default=dict, blank=True)
     scraped_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("target", "platform_name")
+        unique_together = ("target", "platform_name", "username")
         ordering = ("-scraped_at",)
 
     def __str__(self) -> str:

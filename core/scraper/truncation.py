@@ -9,10 +9,58 @@ from core.utils.config import get_config
 
 logger = logging.getLogger(__name__)
 
+SEPARATOR = "\n\n---\n\n"
+
+
+def _format_chunk(scrape: RawScrape) -> str:
+    label = (
+        f"{scrape.platform_name}/{scrape.username}"
+        if scrape.username
+        else scrape.platform_name
+    )
+    return f"[{label}]\n{scrape.raw_text_dump.strip()}"
+
+
+def _fit_balanced(chunks: list[str], char_limit: int) -> str:
+    """Allocate char_limit across chunks so no single platform starves others."""
+    full = SEPARATOR.join(chunks)
+    if len(full) <= char_limit:
+        return full
+    if len(chunks) == 1:
+        return full[:char_limit]
+
+    available = max(char_limit - len(SEPARATOR) * (len(chunks) - 1), 0)
+    if available <= 0:
+        return full[:char_limit]
+
+    budgets = [len(chunk) for chunk in chunks]
+    remaining = available
+    active = set(range(len(chunks)))
+    allocated = [0] * len(chunks)
+
+    while active and remaining > 0:
+        share = max(remaining // len(active), 1)
+        next_active: set[int] = set()
+        spent = 0
+        for index in sorted(active):
+            need = budgets[index] - allocated[index]
+            take = min(need, share, remaining - spent)
+            allocated[index] += take
+            spent += take
+            if allocated[index] < budgets[index]:
+                next_active.add(index)
+        if spent == 0:
+            break
+        remaining -= spent
+        active = next_active
+
+    trimmed = [chunk[: allocated[index]] for index, chunk in enumerate(chunks)]
+    return SEPARATOR.join(trimmed)[:char_limit]
+
 
 def prepare_llm_payload(target_id: int) -> str:
     """
-    Aggregate, filter, and truncate all RawScrape text for a target.
+    Aggregate, filter, and balance-truncate all RawScrape text for a target.
     Returns a single string ready for the LLM prompt.
     """
     max_posts = int(get_config(ConfigKey.MAX_SCRAPE_POSTS, "100"))
@@ -25,22 +73,21 @@ def prepare_llm_payload(target_id: int) -> str:
         target_id=target_id, scraped_at__gte=cutoff
     ).order_by("-scraped_at")[:max_posts]
 
-    chunks: list[str] = []
-    for scrape in scrapes:
-        if scrape.raw_text_dump.strip():
-            header = f"[{scrape.platform_name}]"
-            chunks.append(f"{header}\n{scrape.raw_text_dump.strip()}")
+    chunks = [
+        _format_chunk(scrape) for scrape in scrapes if scrape.raw_text_dump.strip()
+    ]
+    char_limit = max_tokens * CHARS_PER_TOKEN_ESTIMATE
+    raw_len = len(SEPARATOR.join(chunks))
+    payload = _fit_balanced(chunks, char_limit)
 
-    payload = "\n\n---\n\n".join(chunks)
-
-    estimated_tokens = len(payload) // CHARS_PER_TOKEN_ESTIMATE
+    estimated_tokens = raw_len // CHARS_PER_TOKEN_ESTIMATE
     if estimated_tokens > max_tokens:
-        char_limit = max_tokens * CHARS_PER_TOKEN_ESTIMATE
-        payload = payload[:char_limit]
         logger.info(
-            "Payload truncated from ~%d to ~%d tokens for target_id=%d",
+            "Payload balanced from ~%d to ~%d tokens across %d scrape(s) "
+            "for target_id=%d",
             estimated_tokens,
             max_tokens,
+            len(chunks),
             target_id,
         )
 
