@@ -1,6 +1,18 @@
 # PersonaliTree
 
-Open-source psychometric assessment, cross-platform identity discovery tree, and consented self-analysis toolkit built with Python 3.12, Django 5.1, `uv`, Playwright, and React (`@ui-sdk/react`).
+> **Archived Project - Research & Ethical Notice**
+>
+> This repository is **archived** and will not be developed further due to the potential negative and privacy-invasive applications of automated cross-platform identity resolution and personality profiling if expanded further.
+>
+> PersonaliTree was built strictly for **academic and exploratory purposes** to study how public digital traces interact with psychometric instruments and language models. It was never intended to cause harm, enable surveillance, or be used against individuals without consent.
+
+Open-source psychometric assessment, cross-platform identity discovery tree, and local report viewer built with Python 3.12, Django 5.1, `uv`, Playwright, and React (`@ui-sdk/react`).
+
+## Example Report Output
+
+Reports combine cross-platform identity discovery with verbatim quote verification, per-trait evidence coverage, and honest abstention (`No evidence` when public text does not support scoring a trait):
+
+![Example PersonaliTree psychometric report showing Mini-IPIP6 scores, coverage percentages, honest abstentions, and verified verbatim quotes across discovered platforms](assets/report-example.png)
 
 ## Where Things Live
 
