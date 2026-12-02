@@ -159,8 +159,17 @@ def validate_score_items(
     return answers
 
 
-def load_frameworks() -> list[Framework]:
-    """Return the active instruments, failing when nothing is loaded."""
+def load_frameworks(slugs: Sequence[str] | None = None) -> list[Framework]:
+    """Return active instruments (or specific slugs), failing when none match."""
+    if slugs:
+        requested = [slug.strip() for slug in slugs if slug.strip()]
+        frameworks = list(Framework.objects.filter(slug__in=requested).order_by("slug"))
+        found = {framework.slug for framework in frameworks}
+        missing = sorted(set(requested) - found)
+        if missing:
+            raise QuestionnaireError(f"unknown instrument(s): {', '.join(missing)}")
+        return frameworks
+
     frameworks = list(Framework.objects.filter(is_active=True).order_by("slug"))
     if not frameworks:
         raise QuestionnaireError("no active instrument; run load_questionnaire first")
@@ -185,14 +194,18 @@ def _chunk_questions(
     ]
 
 
-async def run_evaluation_pipeline(target_id: int) -> None:
+async def run_evaluation_pipeline(
+    target_id: int,
+    *,
+    framework_slugs: Sequence[str] | None = None,
+) -> None:
     target = await asyncio.to_thread(Target.objects.fetch, target_id)
 
     payload = await asyncio.to_thread(prepare_llm_payload, target_id)
     if not payload:
         raise EmptyPayloadError(f"no scraped content available for target {target_id}")
 
-    frameworks = await asyncio.to_thread(load_frameworks)
+    frameworks = await asyncio.to_thread(load_frameworks, framework_slugs)
     await asyncio.to_thread(_mark_evaluating, target)
 
     try:

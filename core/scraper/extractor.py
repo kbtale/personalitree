@@ -5,10 +5,17 @@ from typing import Any, TypedDict
 from playwright.async_api import Error as PlaywrightError, Page
 
 from core.scraper.browser import StealthBrowser
+from core.scraper.platforms import BOT_CHALLENGE_MARKERS
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_SCROLL_STEPS = 6
+SPA_HYDRATE_TIMEOUT_MS = 2500
+
+LOW_SIGNAL_SHELL_MARKERS = (
+    "log in\nsign up\nmeta",
+    "404 bio not found",
+)
 
 PLATFORM_CONTENT_SELECTORS: dict[str, tuple[str, ...]] = {
     "github": (
@@ -70,6 +77,13 @@ async def _extract_clean_text(page: Page, platform_name: str) -> str:
     return _normalize_text(await page.inner_text("body"))
 
 
+def _is_noise_dump(text: str) -> bool:
+    lowered = text.lower()
+    return any(marker in lowered for marker in BOT_CHALLENGE_MARKERS) or any(
+        marker in lowered for marker in LOW_SIGNAL_SHELL_MARKERS
+    )
+
+
 async def scrape_profile_content(
     browser: StealthBrowser,
     page: Page,
@@ -83,10 +97,17 @@ async def scrape_profile_content(
     metadata: dict[str, Any] = {}
 
     try:
+        wait_for_load_state = getattr(page, "wait_for_load_state", None)
+        if callable(wait_for_load_state):
+            try:
+                await wait_for_load_state("networkidle", timeout=SPA_HYDRATE_TIMEOUT_MS)
+            except PlaywrightError:
+                pass
         await browser.human_scroll(page, steps=DEFAULT_SCROLL_STEPS)
         await browser.random_delay(0.5, 1.5)
 
-        raw_text = await _extract_clean_text(page, platform_name)
+        extracted = await _extract_clean_text(page, platform_name)
+        raw_text = "" if _is_noise_dump(extracted) else extracted
 
         title = await page.title()
         url = page.url

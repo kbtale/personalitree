@@ -8,13 +8,21 @@ what each one means.
 """
 
 from collections.abc import Iterable
+import re
 from typing import TypedDict
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from core.constants import SIGNAL_WEIGHTS, Signal
-from core.scraper.platforms import GENERIC_NOT_FOUND_MARKERS, PlatformSpec
+from core.scraper.platforms import (
+    BOT_CHALLENGE_MARKERS,
+    GENERIC_NOT_FOUND_MARKERS,
+    PlatformSpec,
+)
 
 IDENTITY_QUERY_KEYS = frozenset({"id", "gamertag", "user", "username", "u"})
+
+TITLE_SEPARATOR_PATTERN = re.compile(r"\s*(?:\u00b7|\||::| - | \u2013 )\s*")
+PAREN_NAME_PATTERN = re.compile(r"\(([^()]{2,80})\)")
 
 
 class KnownProfiles(TypedDict):
@@ -32,6 +40,30 @@ class CandidateFacts(TypedDict):
     display_name: str
     bio_urls: Iterable[str]
     from_bio: bool
+
+
+def normalize_display_name(raw_name: str, username: str = "") -> str:
+    """Strip platform suffixes and handle wrappers so names match across sites."""
+    cleaned = raw_name.strip()
+    if not cleaned:
+        return ""
+
+    primary = TITLE_SEPARATOR_PATTERN.split(cleaned)[0].strip()
+    handle_lower = username.lower().strip("@")
+    if handle_lower:
+        paren_match = PAREN_NAME_PATTERN.search(primary)
+        if paren_match:
+            inner = paren_match.group(1).strip()
+            outer = PAREN_NAME_PATTERN.sub("", primary).strip()
+            if inner.lower().strip("@") == handle_lower and outer:
+                primary = outer
+            elif outer.lower().strip("@") == handle_lower and inner:
+                primary = inner
+
+    normalized = " ".join(primary.lower().split())
+    if handle_lower and normalized.strip("@") == handle_lower:
+        return ""
+    return normalized
 
 
 def canonical_url(url: str) -> str:
@@ -60,8 +92,11 @@ def profile_exists(
     if canonical_url(requested_url) != canonical_url(final_url):
         return False
 
-    markers = platform.get("not_found_markers") or GENERIC_NOT_FOUND_MARKERS
     lowered = content.lower()
+    if any(marker in lowered for marker in BOT_CHALLENGE_MARKERS):
+        return False
+
+    markers = platform.get("not_found_markers") or GENERIC_NOT_FOUND_MARKERS
     return not any(marker in lowered for marker in markers)
 
 
@@ -72,8 +107,11 @@ def signals_for(facts: CandidateFacts, known: KnownProfiles) -> list[str]:
     if facts["username"].lower() in known["handles"]:
         fired.append(Signal.HANDLE_MATCHES_SEED)
 
-    display_name = facts["display_name"].lower()
-    if display_name and display_name in known["names"]:
+    display_name = normalize_display_name(facts["display_name"], facts["username"])
+    raw_lower = facts["display_name"].lower().strip()
+    if (display_name and display_name in known["names"]) or (
+        raw_lower and raw_lower in known["names"]
+    ):
         fired.append(Signal.DISPLAY_NAME_MATCHES_KNOWN)
 
     linked = {canonical_url(url) for url in facts["bio_urls"]}

@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 GENERIC_NOT_FOUND_MARKERS = (
     "page not found",
+    "page no longer exists",
     "user not found",
     "profile not found",
     "account not found",
@@ -23,13 +24,25 @@ GENERIC_NOT_FOUND_MARKERS = (
     "couldn't find that user",
 )
 
+BOT_CHALLENGE_MARKERS = (
+    "performing security verification",
+    "just a moment...",
+    "checking your browser",
+    "verify you are human",
+    "access denied, old chrome version",
+    "a required part of this site couldn't load",
+    "a required part of this site couldn\u2019t load",
+    "enable javascript and cookies to continue",
+)
+
 
 class PlatformSpec(TypedDict):
-    """URL template, category, bio selector, and optional not-found markers."""
+    """URL template, category, bio/link selectors, and optional not-found markers."""
 
     name: str
     url: str
     bio_selector: str | None
+    link_selectors: NotRequired[tuple[str, ...]]
     category: NotRequired[str]
     not_found_markers: NotRequired[tuple[str, ...]]
 
@@ -40,6 +53,11 @@ PLATFORMS: list[PlatformSpec] = [
         "category": "developer",
         "url": "https://github.com/{username}",
         "bio_selector": ".p-note .js-user-profile-bio",
+        "link_selectors": (
+            ".p-note .js-user-profile-bio",
+            ".vcard-details",
+            ".markdown-body",
+        ),
         "not_found_markers": ("this is not the web page you are looking for",),
     },
     {
@@ -47,6 +65,7 @@ PLATFORMS: list[PlatformSpec] = [
         "category": "developer",
         "url": "https://gitlab.com/{username}",
         "bio_selector": ".profile-user-bio",
+        "link_selectors": (".profile-user-bio", ".user-info"),
         "not_found_markers": ("page not found", "the page could not be found"),
     },
     {
@@ -61,6 +80,7 @@ PLATFORMS: list[PlatformSpec] = [
         "category": "developer",
         "url": "https://codeberg.org/{username}",
         "bio_selector": ".user-bio",
+        "link_selectors": (".user-bio", ".user-profile"),
         "not_found_markers": ("page not found",),
     },
     {
@@ -68,7 +88,12 @@ PLATFORMS: list[PlatformSpec] = [
         "category": "developer",
         "url": "https://dev.to/{username}",
         "bio_selector": ".profile-header__bio",
-        "not_found_markers": ("this page does not exist", "page not found"),
+        "link_selectors": (".profile-header__bio", ".profile-header__meta"),
+        "not_found_markers": (
+            "this page does not exist",
+            "page not found",
+            "404 bio not found",
+        ),
     },
     {
         "name": "hashnode",

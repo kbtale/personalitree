@@ -20,6 +20,7 @@ from core.scraper.identity import (
     KnownProfiles,
     canonical_url,
     confidence_for,
+    normalize_display_name,
     profile_exists,
     signals_for,
 )
@@ -192,26 +193,79 @@ async def _read_selector_text(page: Page, selector: str) -> str:
     return await element.inner_text()
 
 
-def _extract_hrefs(content: str, *, include_all_links: bool) -> list[str]:
-    """Pull outbound http(s) hrefs from HTML, used for link-hub and bio expansion."""
-    if not include_all_links or not content:
+def _extract_hrefs(
+    content: str,
+    *,
+    include_all_links: bool,
+    self_url: str = "",
+) -> list[str]:
+    """Pull outbound http(s) hrefs from rel='me' links or link-hub pages."""
+    if not content:
         return []
     try:
         tree = lxml_html.fromstring(content)
     except ParserError:
         return []
+    xpath = (
+        "//a[@href]/@href" if include_all_links else "//a[contains(@rel, 'me')]/@href"
+    )
+    self_canon = canonical_url(self_url) if self_url else ""
     hrefs: list[str] = []
-    for href in tree.xpath("//a[@href]/@href"):
-        if isinstance(href, str) and href.startswith(("http://", "https://")):
+    for href in tree.xpath(xpath):
+        if not isinstance(href, str) or not href.startswith(("http://", "https://")):
+            continue
+        if self_canon and canonical_url(href) == self_canon:
+            continue
+        if href not in hrefs:
             hrefs.append(href)
     return hrefs
 
 
-def _is_link_hub(platform_name: str) -> bool:
+def _platform_spec(platform_name: str) -> PlatformSpec | None:
     for platform in PLATFORMS:
         if platform["name"] == platform_name:
-            return platform.get("category") == "link_hub"
-    return False
+            return platform
+    return None
+
+
+def _is_link_hub(platform_name: str) -> bool:
+    spec = _platform_spec(platform_name)
+    return bool(spec and spec.get("category") == "link_hub")
+
+
+async def _extract_selector_hrefs(
+    page: Page,
+    selectors: tuple[str, ...],
+    self_url: str,
+) -> list[str]:
+    """Read outbound anchor hrefs inside platform-configured profile link areas."""
+    evaluate = getattr(page, "evaluate", None)
+    if not callable(evaluate) or not selectors:
+        return []
+    raw_links = await evaluate(
+        """(sels) => {
+          const out = [];
+          for (const sel of sels) {
+            document.querySelectorAll(sel + " a[href]").forEach((a) => {
+              if (a.href && /^https?:\\/\\//i.test(a.href)) out.push(a.href);
+            });
+          }
+          return out;
+        }""",
+        list(selectors),
+    )
+    if not isinstance(raw_links, list):
+        return []
+    self_canon = canonical_url(self_url) if self_url else ""
+    result: list[str] = []
+    for href in raw_links:
+        if not isinstance(href, str):
+            continue
+        if self_canon and canonical_url(href) == self_canon:
+            continue
+        if href not in result:
+            result.append(href)
+    return result
 
 
 async def _read_bio_text(page: Page, bio_selector: str | None) -> str:
@@ -230,15 +284,18 @@ async def _read_bio_text(page: Page, bio_selector: str | None) -> str:
 
 
 async def extract_bio_links(page: Page, platform_result: PlatformCandidate) -> BioLinks:
-    """Extract the URLs and handles a bio points at; the caller owns the page."""
+    """Extract the URLs and handles a bio and profile sidebar point at."""
     urls: list[str] = []
     handles: list[str] = []
 
-    is_hub = _is_link_hub(platform_result["platform"])
+    platform_name = platform_result["platform"]
+    spec = _platform_spec(platform_name)
+    is_hub = bool(spec and spec.get("category") == "link_hub")
+    link_selectors = spec.get("link_selectors", ()) if spec else ()
 
     try:
         bio_text = await _read_bio_text(page, platform_result.get("bio_selector"))
-        content = await page.content() if (not bio_text or is_hub) else ""
+        content = await page.content()
 
         if not bio_text and content:
             tree = lxml_html.fromstring(content)
@@ -247,7 +304,14 @@ async def extract_bio_links(page: Page, platform_result: PlatformCandidate) -> B
                 bio_text = desc_nodes[0]
 
         urls = list(dict.fromkeys(URL_PATTERN.findall(bio_text)))
-        for href in _extract_hrefs(content, include_all_links=is_hub):
+        for href in await _extract_selector_hrefs(
+            page, link_selectors, platform_result["url"]
+        ):
+            if href not in urls:
+                urls.append(href)
+        for href in _extract_hrefs(
+            content, include_all_links=is_hub, self_url=platform_result["url"]
+        ):
             if href not in urls:
                 urls.append(href)
         handles = list(dict.fromkeys(HANDLE_PATTERN.findall(bio_text)))
@@ -255,7 +319,7 @@ async def extract_bio_links(page: Page, platform_result: PlatformCandidate) -> B
     except (PlaywrightError, ParserError) as exc:
         logger.warning(
             "Bio extraction failed for %s: %s",
-            platform_result["platform"],
+            platform_name,
             exc,
         )
 
@@ -340,11 +404,16 @@ def _extend_queue_from_result(
 def _known_profiles(target: Target) -> KnownProfiles:
     """Collect what the target's confirmed rows already prove."""
     accounts = list(target.discovered_accounts.all())
+    names: set[str] = set()
+    for account in accounts:
+        if account.display_name:
+            normalized = normalize_display_name(account.display_name, account.username)
+            if normalized:
+                names.add(normalized)
+            names.add(account.display_name.lower().strip())
     return {
         "handles": {account.username.lower() for account in accounts},
-        "names": {
-            account.display_name.lower() for account in accounts if account.display_name
-        },
+        "names": names,
         "urls": {canonical_url(account.url) for account in accounts},
     }
 
@@ -353,8 +422,48 @@ def _remember(known: KnownProfiles, result: PlatformCandidate) -> None:
     """Add a freshly confirmed profile to what is known, for later probes."""
     known["handles"].add(result["username"].lower())
     if result["display_name"]:
-        known["names"].add(result["display_name"].lower())
+        normalized = normalize_display_name(result["display_name"], result["username"])
+        if normalized:
+            known["names"].add(normalized)
+        known["names"].add(result["display_name"].lower().strip())
     known["urls"].add(canonical_url(result["url"]))
+
+
+def _corroborate_batch(
+    confirmed: list[PlatformCandidate],
+    known: KnownProfiles,
+    *,
+    from_bio: bool,
+) -> None:
+    """Cross-corroborate display names and bio URLs across peers in the same batch."""
+    for idx, result in enumerate(confirmed):
+        peer_names = set(known["names"])
+        peer_urls = set(known["urls"])
+        for peer_idx, peer in enumerate(confirmed):
+            if peer_idx == idx:
+                continue
+            if peer["display_name"]:
+                norm = normalize_display_name(peer["display_name"], peer["username"])
+                if norm:
+                    peer_names.add(norm)
+                peer_names.add(peer["display_name"].lower().strip())
+            peer_urls.add(canonical_url(peer["url"]))
+
+        peer_known: KnownProfiles = {
+            "handles": known["handles"],
+            "names": peer_names,
+            "urls": peer_urls,
+        }
+        result["signals"] = signals_for(
+            {
+                "username": result["username"],
+                "display_name": result["display_name"],
+                "bio_urls": result["links"]["urls"],
+                "from_bio": from_bio,
+            },
+            peer_known,
+        )
+        result["confidence"] = confidence_for(result["signals"])
 
 
 async def _explore_queue(
@@ -410,6 +519,7 @@ async def _explore_queue(
             if platforms is None
             else await resolve_username(context, item.username, platforms)
         )
+        _corroborate_batch(confirmed, known, from_bio=item.from_bio)
 
         for result in confirmed:
             account = await asyncio.to_thread(

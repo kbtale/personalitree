@@ -1,6 +1,18 @@
 # PersonaliTree
 
-Open-source psychometric assessment, cross-platform identity discovery tree, and consented self-analysis toolkit built with Python 3.12, Django 5.1, `uv`, Playwright, and React (`@ui-sdk/react`).
+> **Archived Project - Research & Ethical Notice**
+>
+> This repository is **archived** and will not be developed further due to the potential negative and privacy-invasive applications of automated cross-platform identity resolution and personality profiling if expanded further.
+>
+> PersonaliTree was built strictly for **academic and exploratory purposes** to study how public digital traces interact with psychometric instruments and language models. It was never intended to cause harm, enable surveillance, or be used against individuals without consent.
+
+Open-source psychometric assessment, cross-platform identity discovery tree, and local report viewer built with Python 3.12, Django 5.1, `uv`, Playwright, and React (`@ui-sdk/react`).
+
+## Example Report Output
+
+Reports combine cross-platform identity discovery with verbatim quote verification, per-trait evidence coverage, and honest abstention (`No evidence` when public text does not support scoring a trait):
+
+![Example PersonaliTree psychometric report showing Mini-IPIP6 scores, coverage percentages, honest abstentions, and verified verbatim quotes across discovered platforms](assets/report-example.png)
 
 ## Where Things Live
 
@@ -56,13 +68,16 @@ Load any instrument with `uv run python manage.py load_questionnaire banks/<file
 
 ## CLI Pipeline
 
+Run discovery, scraping, AI testing, and report export in **one command**:
+
 ```bash
-uv run python manage.py load_questionnaire banks/mini-ipip6-24.json
-uv run python manage.py add_target seed_username
-uv run python manage.py run_target 1 --platforms github,dev.to,substack --max-depth 2
-uv run python manage.py report_target 1
-uv run python manage.py report_target 1 --html --out report.html
+uv run python manage.py analyze seed_username --platforms github,dev.to,reddit
+uv run python manage.py analyze seed_username --all-tests --model gemini-4-neon --html report.html
+uv run python manage.py analyze seed_username --tests mini-ipip6-24,oejts-1.2,riasec-48 --max-depth 2
 ```
+
+Individual step commands are also available for fine-grained control:
+- `add_target <username>`, `run_target <id>`, `report_target <id> [--html|--json]`
 
 Operational commands:
 - `list_targets`, `delete_target <id>`, `reset_target <id>`, `rescore_target <id>`
