@@ -14,7 +14,7 @@ from core.scraper.auth import attempt_login, detect_login_wall
 from core.scraper.browser import StealthBrowser, create_browser
 from core.scraper.extractor import scrape_profile_content
 from core.scraper.queue import enqueue_scrape
-from core.scraper.resolver import build_discovery_tree
+from core.scraper.resolver import DiscoveryOptions, build_discovery_tree
 from core.scraper.retention import apply_retention
 from core.scraper.throttle import HostPacer, fetch
 
@@ -28,16 +28,32 @@ def scrape_target(target_id: int) -> None:
     run_attempt(target_id, on_failure=_requeue_or_fail)
 
 
-def run_target_inline(target_id: int) -> None:
+def run_target_inline(
+    target_id: int,
+    *,
+    discovery_options: DiscoveryOptions | None = None,
+) -> None:
     """Run one attempt here and now; a failure is recorded, never requeued."""
-    run_attempt(target_id, on_failure=_record_failure)
+    run_attempt(
+        target_id,
+        on_failure=_record_failure,
+        discovery_options=discovery_options,
+    )
 
 
-def run_attempt(target_id: int, on_failure: FailureHandler) -> None:
+def run_attempt(
+    target_id: int,
+    on_failure: FailureHandler,
+    *,
+    discovery_options: DiscoveryOptions | None = None,
+) -> None:
     """Run one attempt and hand any domain failure to the given policy."""
     _start_attempt(target_id)
     try:
-        asyncio.run(_run_pipeline(target_id))
+        if discovery_options is None:
+            asyncio.run(_run_pipeline(target_id))
+        else:
+            asyncio.run(_run_pipeline(target_id, discovery_options=discovery_options))
     except PersonaliTreeError as exc:
         logger.exception("Scrape attempt failed for target %d", target_id)
         apply_retention(target_id)
@@ -93,12 +109,21 @@ def _requeue_or_fail(target_id: int, error: str) -> None:
     enqueue_scrape(target)
 
 
-async def _run_pipeline(target_id: int) -> None:
+async def _run_pipeline(
+    target_id: int,
+    *,
+    discovery_options: DiscoveryOptions | None = None,
+) -> None:
     logger.info("Pipeline started for target_id=%d", target_id)
 
     pacer = await asyncio.to_thread(HostPacer.from_config)
     async with create_browser() as browser:
-        await build_discovery_tree(target_id, pacer, browser=browser)
+        await build_discovery_tree(
+            target_id,
+            pacer,
+            browser=browser,
+            options=discovery_options,
+        )
 
         target = await asyncio.to_thread(Target.objects.fetch, target_id)
         accounts = await asyncio.to_thread(
