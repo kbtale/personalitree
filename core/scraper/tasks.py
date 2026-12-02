@@ -97,16 +97,16 @@ async def _run_pipeline(target_id: int) -> None:
     logger.info("Pipeline started for target_id=%d", target_id)
 
     pacer = await asyncio.to_thread(HostPacer.from_config)
-    await build_discovery_tree(target_id, pacer)
-
-    target = await asyncio.to_thread(Target.objects.fetch, target_id)
-    accounts = await asyncio.to_thread(
-        list,
-        target.discovered_accounts.all()[:MAX_SCRAPE_ACCOUNTS],
-    )
-    logger.info("Scraping %d accounts for target %d", len(accounts), target_id)
-
     async with create_browser() as browser:
+        await build_discovery_tree(target_id, pacer, browser=browser)
+
+        target = await asyncio.to_thread(Target.objects.fetch, target_id)
+        accounts = await asyncio.to_thread(
+            list,
+            target.discovered_accounts.all()[:MAX_SCRAPE_ACCOUNTS],
+        )
+        logger.info("Scraping %d accounts for target %d", len(accounts), target_id)
+
         for account in accounts:
             await _scrape_account(browser, target_id, account, pacer)
 

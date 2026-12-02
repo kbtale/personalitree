@@ -6,12 +6,6 @@ import random
 from types import TracebackType
 from typing import Any
 
-from django.core.exceptions import (
-    AppRegistryNotReady,
-    ImproperlyConfigured,
-    SynchronousOnlyOperation,
-)
-from django.db.utils import OperationalError, ProgrammingError
 from playwright.async_api import (
     Browser,
     BrowserContext,
@@ -24,6 +18,7 @@ from playwright_stealth import stealth_async
 
 from core.constants import CONTEXT_PAGE_LIMIT, ConfigKey
 from core.exceptions import BrowserLaunchError
+from core.utils.config import get_config
 
 logger = logging.getLogger(__name__)
 
@@ -150,22 +145,9 @@ class StealthBrowser:
 
 
 def _get_proxy_url() -> str | None:
-    """Read proxy configuration from the Settings model."""
-    try:
-        from core.models import Settings
-
-        setting = Settings.objects.filter(key=ConfigKey.PROXY_URL).first()
-    except (
-        AppRegistryNotReady,
-        ImproperlyConfigured,
-        OperationalError,
-        ProgrammingError,
-        SynchronousOnlyOperation,
-    ):
-        return None
-    if setting and setting.value:
-        return setting.value
-    return None
+    """Read proxy configuration from Settings or environment."""
+    value = get_config(ConfigKey.PROXY_URL, "").strip()
+    return value or None
 
 
 async def browser_options() -> dict[str, Any]:

@@ -9,10 +9,12 @@ what each one means.
 
 from collections.abc import Iterable
 from typing import TypedDict
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from core.constants import SIGNAL_WEIGHTS, Signal
 from core.scraper.platforms import GENERIC_NOT_FOUND_MARKERS, PlatformSpec
+
+IDENTITY_QUERY_KEYS = frozenset({"id", "gamertag", "user", "username", "u"})
 
 
 class KnownProfiles(TypedDict):
@@ -33,9 +35,19 @@ class CandidateFacts(TypedDict):
 
 
 def canonical_url(url: str) -> str:
-    """Host and path, lowercased without a trailing slash, for comparisons."""
+    """Host, path, and identity query parameters, lowercased for comparisons."""
     parts = urlsplit(url)
-    return f"{parts.netloc.lower()}{parts.path.rstrip('/').lower()}"
+    base = f"{parts.netloc.lower()}{parts.path.rstrip('/').lower()}"
+    if not parts.query:
+        return base
+    kept = sorted(
+        (key.lower(), value.lower())
+        for key, value in parse_qsl(parts.query, keep_blank_values=False)
+        if key.lower() in IDENTITY_QUERY_KEYS
+    )
+    if not kept:
+        return base
+    return f"{base}?{urlencode(kept)}"
 
 
 def profile_exists(
