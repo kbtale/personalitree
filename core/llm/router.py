@@ -171,8 +171,8 @@ async def _query_anthropic(system_prompt: str, user_payload: str) -> str:
 
 
 async def _query_google(system_prompt: str, user_payload: str) -> str:
-    from google.api_core.exceptions import GoogleAPIError
-    import google.generativeai as genai
+    from google import genai
+    from google.genai import errors, types
 
     api_key = await asyncio.to_thread(get_config, ConfigKey.GOOGLE_API_KEY, "")
     if not api_key:
@@ -181,19 +181,18 @@ async def _query_google(system_prompt: str, user_payload: str) -> str:
     model_name = await asyncio.to_thread(
         get_config, ConfigKey.GOOGLE_MODEL, DEFAULT_GOOGLE_MODEL
     )
-    genai.configure(api_key=api_key)
-    model = genai.GenerativeModel(
-        model_name=model_name,
-        system_instruction=system_prompt,
-        generation_config={"temperature": 0.0},
-    )
+    client = genai.Client(api_key=api_key)
     try:
-        response = await asyncio.to_thread(
-            model.generate_content,
-            user_payload,
+        response = await client.aio.models.generate_content(
+            model=model_name,
+            contents=user_payload,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=0.0,
+            ),
         )
         text = response.text
-    except (GoogleAPIError, genai.types.BlockedPromptException, ValueError) as exc:
+    except (errors.APIError, ValueError) as exc:
         raise LLMProviderError(str(exc)) from exc
 
     if not text or not text.strip():

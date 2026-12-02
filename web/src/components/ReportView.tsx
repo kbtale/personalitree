@@ -207,6 +207,8 @@ export function ReportView({ report }: ReportViewProps) {
     }
   }
 
+  const evaluatedInstruments = report.instruments.filter((inst) => inst.evaluated);
+
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d8d0c2] bg-white px-5 py-4">
@@ -215,7 +217,11 @@ export function ReportView({ report }: ReportViewProps) {
             {report.target.username}
           </h2>
           <p className="text-xs text-[#524d44]">
-            {report.instruments.length} instrument(s) evaluated
+            Status: {report.target.status} | {evaluatedInstruments.length} AI-evaluated
+            instrument(s)
+            {report.accounts.length > 0
+              ? ` | ${report.accounts.length} discovered account(s)`
+              : ""}
             {report.ephemeral ? " | Ephemeral in-memory session" : ""}
           </p>
         </div>
@@ -238,6 +244,12 @@ export function ReportView({ report }: ReportViewProps) {
         </div>
       </div>
 
+      {report.target.last_error && (
+        <div className="rounded-lg border border-[#8f2d24]/30 bg-[#fbecea] px-4 py-3 text-sm text-[#8f2d24]">
+          Last error: {report.target.last_error}
+        </div>
+      )}
+
       {exportError && (
         <p className="rounded-lg border border-[#8f2d24]/30 bg-[#fbecea] px-4 py-2 text-sm text-[#8f2d24]">
           {exportError}
@@ -250,13 +262,9 @@ export function ReportView({ report }: ReportViewProps) {
         </div>
       )}
 
-      {report.instruments.map((instrument) => (
-        <InstrumentCard key={instrument.slug} instrument={instrument} />
-      ))}
-
       {report.account_tree && report.account_tree.length > 0 && (
         <section className="rounded-xl border border-[#d8d0c2] bg-white p-5 sm:p-6">
-          <h3 className="font-editorial mb-3 text-xl font-semibold text-[#1c1b18]">
+          <h3 className="font-editorial mb-2 text-xl font-semibold text-[#1c1b18]">
             Identity Discovery Tree
           </h3>
           <p className="mb-4 text-xs text-[#524d44]">
@@ -265,6 +273,16 @@ export function ReportView({ report }: ReportViewProps) {
           </p>
           <DiscoveryTreeNodes nodes={report.account_tree} />
         </section>
+      )}
+
+      {evaluatedInstruments.length === 0 ? (
+        <div className="rounded-xl border border-[#d8d0c2] bg-white p-6 text-sm text-[#524d44]">
+          No psychometric instruments have been evaluated for this target yet.
+        </div>
+      ) : (
+        evaluatedInstruments.map((instrument) => (
+          <InstrumentCard key={instrument.slug} instrument={instrument} />
+        ))
       )}
     </section>
   );

@@ -12,6 +12,9 @@ export function WritingStudio({ banks }: WritingStudioProps) {
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>([
     "mini-ipip6-24",
     "oejts-1.2",
+    "riasec-48",
+    "enneagram-36",
+    "disc-24",
   ]);
   const [consent, setConsent] = useState(false);
   const [running, setRunning] = useState(false);
@@ -23,6 +26,14 @@ export function WritingStudio({ banks }: WritingStudioProps) {
     setSelectedSlugs((prev) =>
       prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug],
     );
+  }
+
+  function selectAll() {
+    setSelectedSlugs(banks.map((bank) => bank.slug));
+  }
+
+  function clearAll() {
+    setSelectedSlugs([]);
   }
 
   async function handleAnalyze() {
@@ -60,29 +71,50 @@ export function WritingStudio({ banks }: WritingStudioProps) {
     <div className="space-y-6">
       <div className="rounded-xl border border-[#d8d0c2] bg-white p-5 sm:p-6">
         <div className="mb-4 rounded-lg border-l-4 border-[#9a6627] bg-[#f7efe2] px-4 py-3 text-sm text-[#1c1b18]">
-          Ephemeral in-memory analysis: your writing is never saved to the database.
-          Text-inferred traits are exploratory approximations, not clinical diagnoses.
+          The AI reads the text below and answers every selected personality test as
+          that person, citing verbatim quotes and abstaining when evidence is absent.
+          Evaluation runs ephemerally in memory and is not saved to disk.
         </div>
 
         <label
           htmlFor="writing-input"
           className="mb-1.5 block text-xs font-semibold tracking-wide text-[#524d44] uppercase"
         >
-          Paste Your Own Writing Sample (essays, journals, notes, posts)
+          Paste Writing Sample (posts, essays, bios, transcripts, notes)
         </label>
         <textarea
           id="writing-input"
-          rows={7}
+          rows={8}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Paste 2-4 paragraphs of your own writing so the model can cite verbatim evidence quotes and abstain when evidence is missing..."
+          placeholder="Paste real writing from a person (essays, READMEs, interviews, posts) so the AI can answer the selected personality tests with verbatim evidence quotes..."
           className="w-full rounded-lg border border-[#d8d0c2] bg-[#fdfbf7] p-3.5 text-sm text-[#1c1b18] placeholder:text-[#787266]"
         />
 
         <div className="mt-4">
-          <div className="mb-2 text-xs font-semibold tracking-wide text-[#524d44] uppercase">
-            Select Instruments ({selectedSlugs.length} selected)
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold tracking-wide text-[#524d44] uppercase">
+              Personality Tests for AI to Answer ({selectedSlugs.length}/{banks.length}{" "}
+              selected)
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={selectAll}
+                className="cursor-pointer text-xs font-semibold text-[#244e3a] underline"
+              >
+                Select all 10
+              </button>
+              <button
+                type="button"
+                onClick={clearAll}
+                className="cursor-pointer text-xs font-semibold text-[#524d44] underline"
+              >
+                Clear
+              </button>
+            </div>
           </div>
+
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {banks.map((bank) => {
               const checked = selectedSlugs.includes(bank.slug);
@@ -121,7 +153,7 @@ export function WritingStudio({ banks }: WritingStudioProps) {
             </Switch>
             <span>
               I consent to sending this text to my configured LLM provider for
-              ephemeral analysis.
+              ephemeral AI evaluation.
             </span>
           </label>
 
@@ -133,17 +165,18 @@ export function WritingStudio({ banks }: WritingStudioProps) {
             onClick={handleAnalyze}
             className="cursor-pointer rounded-lg bg-[#244e3a] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1b3d2d] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {running ? "Evaluating..." : "Analyze Ephemerally"}
+            {running ? "AI Evaluating..." : "Run AI Evaluation"}
           </button>
         </div>
       </div>
 
       {unconfigured && (
         <div className="rounded-lg border border-[#9a6627]/40 bg-[#f7efe2] px-4 py-3 text-sm text-[#1c1b18]">
-          No LLM provider key is configured yet. Set <code>OPENAI_API_KEY</code>,{" "}
-          <code>ANTHROPIC_API_KEY</code>, <code>GOOGLE_API_KEY</code>,{" "}
-          <code>OPENROUTER_API_KEY</code>, or <code>LLM_PROVIDER=ollama</code> in{" "}
-          <code>.env</code>, or use the Interactive Quiz tab with zero API key.
+          No LLM provider key is configured yet. Set <code>LLM_PROVIDER=google</code>{" "}
+          with <code>GOOGLE_API_KEY</code> (or <code>OPENAI_API_KEY</code>,{" "}
+          <code>ANTHROPIC_API_KEY</code>, <code>OPENROUTER_API_KEY</code>, or{" "}
+          <code>LLM_PROVIDER=ollama</code>) in <code>.env</code> and restart the
+          server.
         </div>
       )}
 

@@ -63,6 +63,18 @@ export interface ReportPayload {
   account_tree: AccountNode[];
 }
 
+export interface TargetSummary {
+  id: number;
+  username: string;
+  status: string;
+  attempts: number;
+  last_error: string;
+  created_at: string;
+  accounts_count: number;
+  instruments_count: number;
+  snapshots_count: number;
+}
+
 export interface BankSummary {
   slug: string;
   name: string;
