@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from core.exceptions import PersonaliTreeError
 from core.models import Framework, ProfileResult, Target
+from core.reporting.html_report import render_html_report
 from core.scoring.type_code import letter, profile_summary, scale_midpoint, type_code
 from core.scraper.resolver import build_account_tree
 
@@ -23,6 +24,11 @@ class Command(BaseCommand):
             help="Print the payload as JSON instead of a readable summary.",
         )
         parser.add_argument(
+            "--html",
+            action="store_true",
+            help="Render a standalone HTML/PDF-printable report.",
+        )
+        parser.add_argument(
             "--out",
             type=Path,
             default=None,
@@ -36,9 +42,12 @@ class Command(BaseCommand):
             raise CommandError(str(exc)) from exc
 
         payload = build_payload(target)
-        rendered = (
-            json.dumps(payload, indent=2) if options["json"] else render_text(payload)
-        )
+        if options["html"]:
+            rendered = render_html_report(payload)
+        elif options["json"]:
+            rendered = json.dumps(payload, indent=2)
+        else:
+            rendered = render_text(payload)
         self.stdout.write(rendered)
 
         if options["out"]:
