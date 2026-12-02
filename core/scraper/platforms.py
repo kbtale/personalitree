@@ -8,7 +8,9 @@ checks in the resolver.
 """
 
 from collections.abc import Iterable
+import re
 from typing import NotRequired, TypedDict
+from urllib.parse import urlsplit
 
 GENERIC_NOT_FOUND_MARKERS = (
     "page not found",
@@ -502,3 +504,48 @@ def select_platforms(
             continue
         selected.append(platform)
     return selected
+
+
+def _template_regex(template: str) -> re.Pattern[str]:
+    """Compile a platform URL template into a case-insensitive matcher."""
+    parts = urlsplit(template)
+    host_pattern = re.escape(parts.netloc.lower()).replace(
+        r"\{username\}", r"(?P<username>[A-Za-z0-9._-]{1,64})"
+    )
+    if host_pattern.startswith(r"www\."):
+        host_pattern = f"(?:www\\.)?{host_pattern[4:]}"
+    else:
+        host_pattern = f"(?:www\\.)?{host_pattern}"
+
+    path_pattern = re.escape(parts.path.rstrip("/")).replace(
+        r"\{username\}", r"(?P<username>[A-Za-z0-9._-]{1,64})"
+    )
+    query_pattern = ""
+    if parts.query:
+        escaped_query = re.escape(parts.query).replace(
+            r"\{username\}", r"(?P<username>[A-Za-z0-9._-]{1,64})"
+        )
+        query_pattern = rf"\?(?:.*&)?{escaped_query}(?:&.*)?$"
+    else:
+        query_pattern = r"/?(?:\?.*)?$"
+
+    return re.compile(
+        rf"^https?://{host_pattern}{path_pattern}{query_pattern}",
+        re.IGNORECASE,
+    )
+
+
+def match_platform_url(
+    url: str,
+    platforms: Iterable[PlatformSpec] | None = None,
+) -> tuple[PlatformSpec, str] | None:
+    """Match an external URL back to a known platform and extracted username."""
+    cleaned = url.strip().rstrip(".,;:)")
+    source = PLATFORMS if platforms is None else platforms
+    for platform in source:
+        match = _template_regex(platform["url"]).match(cleaned)
+        if match:
+            username = match.group("username").strip("@/")
+            if username:
+                return platform, username
+    return None

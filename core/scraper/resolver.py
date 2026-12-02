@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 import logging
 import re
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from lxml import html as lxml_html
 from lxml.etree import ParserError
@@ -23,7 +23,12 @@ from core.scraper.identity import (
     profile_exists,
     signals_for,
 )
-from core.scraper.platforms import PLATFORMS, PlatformSpec, select_platforms
+from core.scraper.platforms import (
+    PLATFORMS,
+    PlatformSpec,
+    match_platform_url,
+    select_platforms,
+)
 from core.scraper.throttle import HostPacer, fetch
 
 logger = logging.getLogger(__name__)
@@ -63,6 +68,27 @@ class ProbeContext:
     pacer: HostPacer
     known: KnownProfiles
     from_bio: bool
+
+
+@dataclass(frozen=True)
+class DiscoveryOptions:
+    """Configuration for a discovery tree traversal."""
+
+    max_depth: int = MAX_DISCOVERY_DEPTH
+    platform_names: Iterable[str] | None = None
+    platform_categories: Iterable[str] | None = None
+
+
+@dataclass(frozen=True)
+class DiscoveryItem:
+    """One node queued for cross-platform or targeted platform discovery."""
+
+    username: str
+    depth: int
+    from_bio: bool
+    parent_account_id: int | None = None
+    discovered_via: str = DiscoveredAccount.DiscoverySource.SEED
+    target_platform: str | None = None
 
 
 async def _read_display_name(page: Page) -> str:
@@ -166,36 +192,65 @@ async def _read_selector_text(page: Page, selector: str) -> str:
     return await element.inner_text()
 
 
+def _extract_hrefs(content: str, *, include_all_links: bool) -> list[str]:
+    """Pull outbound http(s) hrefs from HTML, used for link-hub and bio expansion."""
+    if not include_all_links or not content:
+        return []
+    try:
+        tree = lxml_html.fromstring(content)
+    except ParserError:
+        return []
+    hrefs: list[str] = []
+    for href in tree.xpath("//a[@href]/@href"):
+        if isinstance(href, str) and href.startswith(("http://", "https://")):
+            hrefs.append(href)
+    return hrefs
+
+
+def _is_link_hub(platform_name: str) -> bool:
+    for platform in PLATFORMS:
+        if platform["name"] == platform_name:
+            return platform.get("category") == "link_hub"
+    return False
+
+
+async def _read_bio_text(page: Page, bio_selector: str | None) -> str:
+    """Read bio text from a platform selector or fallback meta description tags."""
+    if bio_selector:
+        return await _read_selector_text(page, bio_selector)
+
+    for meta_selector in (
+        "meta[property='og:description']",
+        "meta[name='description']",
+    ):
+        text = await _read_selector_text(page, meta_selector)
+        if text:
+            return text
+    return ""
+
+
 async def extract_bio_links(page: Page, platform_result: PlatformCandidate) -> BioLinks:
     """Extract the URLs and handles a bio points at; the caller owns the page."""
     urls: list[str] = []
     handles: list[str] = []
-    bio_text = ""
 
-    bio_selector = platform_result.get("bio_selector")
+    is_hub = _is_link_hub(platform_result["platform"])
 
     try:
-        if bio_selector:
-            bio_text = await _read_selector_text(page, bio_selector)
-        else:
-            meta = await page.query_selector("meta[property='og:description']")
-            if meta:
-                bio_text = await meta.get_attribute("content") or ""
+        bio_text = await _read_bio_text(page, platform_result.get("bio_selector"))
+        content = await page.content() if (not bio_text or is_hub) else ""
 
-            if not bio_text:
-                meta = await page.query_selector("meta[name='description']")
-                if meta:
-                    bio_text = await meta.get_attribute("content") or ""
-
-        if not bio_text:
-            content = await page.content()
+        if not bio_text and content:
             tree = lxml_html.fromstring(content)
             desc_nodes = tree.xpath("//meta[@name='description']/@content")
             if desc_nodes:
                 bio_text = desc_nodes[0]
 
-        urls = URL_PATTERN.findall(bio_text)
-        handles = HANDLE_PATTERN.findall(bio_text)
+        urls = list(dict.fromkeys(URL_PATTERN.findall(bio_text)))
+        for href in _extract_hrefs(content, include_all_links=is_hub):
+            if href not in urls:
+                urls.append(href)
+        handles = list(dict.fromkeys(HANDLE_PATTERN.findall(bio_text)))
 
     except (PlaywrightError, ParserError) as exc:
         logger.warning(
@@ -207,21 +262,78 @@ async def extract_bio_links(page: Page, platform_result: PlatformCandidate) -> B
     return {"urls": urls, "handles": handles}
 
 
-def _extend_queue(
-    queue: list[tuple[str, int, bool]],
+def _enqueue_discovery_item(
+    queue: list[DiscoveryItem],
     seen_usernames: set[str],
-    handles: Iterable[str],
+    item: DiscoveryItem,
+) -> bool:
+    """Queue an unseen handle and report whether the candidate cap was reached."""
+    candidate = item.username.lower().strip("@").strip("/")
+    if not candidate or candidate in seen_usernames:
+        return False
+    if len(seen_usernames) >= MAX_DISCOVERY_CANDIDATES:
+        return True
+    seen_usernames.add(candidate)
+    queue.append(
+        DiscoveryItem(
+            username=candidate,
+            depth=item.depth,
+            from_bio=item.from_bio,
+            parent_account_id=item.parent_account_id,
+            discovered_via=item.discovered_via,
+            target_platform=item.target_platform,
+        )
+    )
+    return False
+
+
+def _extend_queue_from_result(
+    queue: list[DiscoveryItem],
+    seen_usernames: set[str],
+    result: PlatformCandidate,
+    *,
+    parent_account_id: int,
     depth: int,
 ) -> bool:
-    """Queue unseen handles and report whether the candidate cap was reached."""
-    for handle in handles:
-        candidate = handle.lower().strip("@").strip("/")
-        if not candidate or candidate in seen_usernames:
+    """Enqueue bio handles and platform-matched bio URLs from a confirmed account."""
+    is_hub = _is_link_hub(result["platform"])
+    url_source = (
+        DiscoveredAccount.DiscoverySource.LINK_HUB
+        if is_hub
+        else DiscoveredAccount.DiscoverySource.BIO_URL
+    )
+    for url in result["links"]["urls"]:
+        matched = match_platform_url(url)
+        if not matched:
             continue
-        if len(seen_usernames) >= MAX_DISCOVERY_CANDIDATES:
+        matched_platform, matched_handle = matched
+        if _enqueue_discovery_item(
+            queue,
+            seen_usernames,
+            DiscoveryItem(
+                username=matched_handle,
+                depth=depth + 1,
+                from_bio=True,
+                parent_account_id=parent_account_id,
+                discovered_via=url_source,
+                target_platform=matched_platform["name"],
+            ),
+        ):
             return True
-        seen_usernames.add(candidate)
-        queue.append((candidate, depth + 1, True))
+
+    for handle in result["links"]["handles"]:
+        if _enqueue_discovery_item(
+            queue,
+            seen_usernames,
+            DiscoveryItem(
+                username=handle,
+                depth=depth + 1,
+                from_bio=True,
+                parent_account_id=parent_account_id,
+                discovered_via=DiscoveredAccount.DiscoverySource.BIO_HANDLE,
+            ),
+        ):
+            return True
     return False
 
 
@@ -245,15 +357,6 @@ def _remember(known: KnownProfiles, result: PlatformCandidate) -> None:
     known["urls"].add(canonical_url(result["url"]))
 
 
-@dataclass(frozen=True)
-class DiscoveryOptions:
-    """Configuration for a discovery tree traversal."""
-
-    max_depth: int = MAX_DISCOVERY_DEPTH
-    platform_names: Iterable[str] | None = None
-    platform_categories: Iterable[str] | None = None
-
-
 async def _explore_queue(
     target: Target,
     browser: StealthBrowser,
@@ -262,10 +365,18 @@ async def _explore_queue(
     *,
     options: DiscoveryOptions,
 ) -> set[str]:
-    """Walk the handle discovery queue using an active browser session."""
+    """Walk the handle and bio-URL discovery queue using an active browser session."""
     seed = target.seed_username
     seen_usernames: set[str] = {seed.lower()}
-    queue: list[tuple[str, int, bool]] = [(seed, 0, False)]
+    queue: list[DiscoveryItem] = [
+        DiscoveryItem(
+            username=seed,
+            depth=0,
+            from_bio=False,
+            parent_account_id=None,
+            discovered_via=DiscoveredAccount.DiscoverySource.SEED,
+        )
+    ]
     capped = False
 
     platforms: list[PlatformSpec] | None = None
@@ -277,37 +388,46 @@ async def _explore_queue(
         )
 
     while queue and not capped:
-        username, depth, from_bio = queue.pop(0)
-        if depth > options.max_depth:
+        item = queue.pop(0)
+        if item.depth > options.max_depth:
             continue
 
-        logger.info("Resolving '%s' (depth %d/%d)", username, depth, options.max_depth)
+        logger.info(
+            "Resolving '%s' (depth %d/%d)",
+            item.username,
+            item.depth,
+            options.max_depth,
+        )
 
         context = ProbeContext(
             browser=browser,
             pacer=pacer,
             known=known,
-            from_bio=from_bio,
+            from_bio=item.from_bio,
         )
         confirmed = (
-            await resolve_username(context, username)
+            await resolve_username(context, item.username)
             if platforms is None
-            else await resolve_username(context, username, platforms)
+            else await resolve_username(context, item.username, platforms)
         )
 
         for result in confirmed:
-            await asyncio.to_thread(
+            account = await asyncio.to_thread(
                 _save_discovered_account,
                 target,
                 result,
+                parent_account_id=item.parent_account_id,
+                depth=item.depth,
+                discovered_via=item.discovered_via,
             )
             _remember(known, result)
 
-            if _extend_queue(
+            if _extend_queue_from_result(
                 queue,
                 seen_usernames,
-                result["links"]["handles"],
-                depth,
+                result,
+                parent_account_id=account.pk,
+                depth=item.depth,
             ):
                 logger.warning(
                     "Discovery cap of %d candidates reached for '%s'",
@@ -329,8 +449,8 @@ async def build_discovery_tree(
 ) -> None:
     """
     Main entry point for identity discovery.
-    Resolves usernames across platforms, reads the handles their bios point at,
-    and resolves those handles deeper up to max_depth.
+    Resolves usernames across platforms, reads the handles and platform URLs
+    their bios point at, and builds a parent-child discovery tree up to max_depth.
     """
     target = await asyncio.to_thread(Target.objects.fetch, target_id)
     seed = target.seed_username
@@ -364,9 +484,16 @@ async def build_discovery_tree(
     )
 
 
-def _save_discovered_account(target: Target, result: PlatformCandidate) -> None:
-    """Save or update a DiscoveredAccount row (sync, called via to_thread)."""
-    DiscoveredAccount.objects.update_or_create(
+def _save_discovered_account(
+    target: Target,
+    result: PlatformCandidate,
+    *,
+    parent_account_id: int | None = None,
+    depth: int = 0,
+    discovered_via: str = DiscoveredAccount.DiscoverySource.SEED,
+) -> DiscoveredAccount:
+    """Save or update a DiscoveredAccount row with tree provenance."""
+    account, _ = DiscoveredAccount.objects.update_or_create(
         target=target,
         platform_name=result["platform"],
         username=result["username"],
@@ -375,5 +502,38 @@ def _save_discovered_account(target: Target, result: PlatformCandidate) -> None:
             "display_name": result["display_name"],
             "confidence": result["confidence"],
             "signals": result["signals"],
+            "parent_account_id": parent_account_id,
+            "depth": depth,
+            "discovered_via": discovered_via,
         },
     )
+    return account
+
+
+def build_account_tree(accounts: Iterable[DiscoveredAccount]) -> list[dict[str, Any]]:
+    """Serialize flat DiscoveredAccount rows into nested parent-child tree nodes."""
+    nodes: dict[int, dict[str, Any]] = {}
+    for account in accounts:
+        nodes[account.pk] = {
+            "id": account.pk,
+            "platform": account.platform_name,
+            "username": account.username,
+            "display_name": account.display_name,
+            "url": account.url,
+            "depth": account.depth,
+            "discovered_via": account.discovered_via,
+            "parent_id": account.parent_account_id,
+            "confidence": account.confidence,
+            "signals": list(account.signals),
+            "children": [],
+        }
+
+    roots: list[dict[str, Any]] = []
+    for account in accounts:
+        node = nodes[account.pk]
+        parent_id = account.parent_account_id
+        if parent_id is not None and parent_id in nodes and parent_id != account.pk:
+            nodes[parent_id]["children"].append(node)
+        else:
+            roots.append(node)
+    return roots
