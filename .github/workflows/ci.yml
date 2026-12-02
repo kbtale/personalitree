@@ -20,9 +20,10 @@ jobs:
         with:
           enable-cache: true
           version: "0.11.6"
+          python-version: "3.12"
 
       - name: Install dependencies from the lock
-        run: uv sync --frozen
+        run: uv sync --frozen --python 3.12
 
       - name: Lint
         run: uv run ruff check .
